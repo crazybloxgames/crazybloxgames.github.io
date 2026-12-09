@@ -103,8 +103,7 @@ window.CRAZYBLOX = {
     {
       section: "classic", name: "Meme Clicker", title: "Meme Clicker: Music Tap with Meme Songs", genre: ["Clicker"], img: "img/mem-clicker.webp",
       links: [
-        { label: "Telegram", url: "https://t.me/meme_top_music_playlist_bot?startapp" },
-        { label: "Playgama", url: "https://playgama.ai/play/szpdldusfuvhpa" }
+        { label: "Telegram", url: "https://t.me/meme_top_music_playlist_bot?startapp" }
       ]
     },
     {
@@ -122,8 +121,7 @@ window.CRAZYBLOX = {
       section: "classic", name: "Guess the Meme", title: "Guess Brainrot Meme by Sound", genre: ["Quiz"], img: "img/guess.webp",
       links: [
         { label: "Google Play", url: "https://play.google.com/store/apps/details?id=italian.brainrot.guess.meme" },
-        { label: "Playgama", url: "https://playgama.com/game/guess-the-brainrot-meme-by-sound" },
-        { label: "Yandex Games", url: "https://yandex.ru/games/app/551871" }
+        { label: "Playgama", url: "https://playgama.com/game/guess-the-brainrot-meme-by-sound" }
       ]
     },
     {

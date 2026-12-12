@@ -72,6 +72,17 @@ section { margin-top: 42px; }
   .top .card:nth-child(even) { flex-direction: row-reverse; }
 }
 
+/* team: full banner on top, text below */
+.person .cover img { aspect-ratio: auto; height: auto; }
+.person .body { padding: 20px 24px 24px; }
+.person .body h3 { font-size: clamp(26px, 4vw, 34px); }
+.person .desc { font-size: 17px; }
+@media (min-width: 760px) {
+  .person .body { display: grid; grid-template-columns: 1fr auto; column-gap: 24px; }
+  .person .body > * { grid-column: 1; }
+  .person .stores { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+}
+
 /* grids */
 .grid2 { display: grid; gap: 22px; }
 @media (min-width: 760px) { .grid2 { grid-template-columns: 1fr 1fr; } }

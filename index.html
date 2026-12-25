@@ -29,6 +29,7 @@
   <section id="top"><h2 class="sec-title" style="--c: var(--yellow)">Top games</h2><div class="top" data-list="top"></div></section>
   <section id="new"><h2 class="sec-title" style="--c: var(--red)">New releases <small>December 2026</small></h2><div class="grid2" data-list="new"></div></section>
   <section id="popular"><h2 class="sec-title" style="--c: var(--blue)">More games</h2><div class="grid2 grid3" data-list="popular"></div></section>
+  <section id="partner"><h2 class="sec-title" style="--c: var(--orange)">Popular on Playgama <small>Not our game</small></h2><div class="top" data-list="partner"></div></section>
   <section id="classic"><h2 class="sec-title" style="--c: var(--green)">Classics</h2><div class="classic" data-list="classic"></div></section>
 
   <section id="team"><h2 class="sec-title" style="--c: var(--purple)">Team</h2>
@@ -121,6 +122,7 @@
     b.appendChild(chips(game));
     b.appendChild(el('h3', '', game.name));
     if (game.desc) b.appendChild(el('p', 'desc', game.desc));
+    if (game.note) b.appendChild(el('p', 'note', game.note));
     b.appendChild(storeButtons(game));
     if (game.shots && game.shots.length) b.appendChild(shots(game));
     c.appendChild(b);

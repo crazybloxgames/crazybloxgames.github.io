@@ -1,6 +1,6 @@
 // Все игры и ссылки сайта. Порядок внутри раздела = порядок в этом файле.
 // section: "top" — крупно наверху (2–3 игры), "new" — новинки, "popular" — ещё игры с описанием,
-//          "classic" — маленькие плитки внизу.
+//          "partner" — чужие игры по партнёрской ссылке, "classic" — маленькие плитки внизу.
 // name — название на сайте; genre — 1–3 жанра; desc — 1–2 предложения (EN);
 // banner — широкая картинка 16:9; img — квадратная (для маленьких плиток); shots — 0–3 скриншота.
 // links — где играть: label должен совпадать с магазином из списка stores в index.html
@@ -97,6 +97,16 @@ window.CRAZYBLOX = {
       desc: "A story-driven dating sim with 20 characters: swipe profiles and steer branching chats.",
       banner: "img/tindly-banner.webp", img: "img/tindly.webp",
       links: [{ label: "Playgama", url: "https://playgama.com/game/tindly-swipe--chat" }]
+    },
+
+    // ---------- ЧУЖИЕ ИГРЫ (партнёрские ссылки Playgama, #956) ----------
+    // Ссылку брать только из widgets.playgama.com (Affiliate link). note обязателен: игра не наша, ссылка партнёрская.
+    {
+      section: "partner", name: "Steal an Egg 3D", genre: ["Obby", "Pets", "3D"],
+      desc: "Sneak past the guardians, grab the eggs and carry them back to your base. Hatch pets and unlock new areas.",
+      note: "Made by TrickyBit. Partner link: we may earn a share of the ad revenue.",
+      banner: "https://static.playgama.com/p-img/pg/preview/bef4bb214e254181b00f34f8d4f59a02?width=800",
+      links: [{ label: "Playgama", url: "https://playgama.com/game/steal-an-egg-3d?clid=p_eeb2faea-87e6-48e0-adf8-e11d74cc9eaf" }]
     },
 
     // ---------- КЛАССИКА (маленькие плитки) ----------

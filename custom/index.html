@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Games made to order · CrazyBlox Games</title>
+<meta name="description" content="Play CrazyBlox games and see what a similar one costs and how long it takes: 3D adventures, party games, runners and chat games. Google Play release, ASO and promo.">
+<meta property="og:title" content="Games made to order · CrazyBlox Games">
+<meta property="og:description" content="Play our games and see the price and timeline for a similar one.">
+<meta property="og:image" content="https://crazybloxgames.github.io/img/ballblox-banner.webp">
+<meta name="theme-color" content="#0b1020">
+<link rel="icon" href="../img/logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="custom.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en">EN</button><button type="button" data-lang="ru">RU</button></div>
+    <a href="../"><img class="logo" src="../img/logo.webp" alt="CrazyBlox Games" width="92" height="92"></a>
+    <h1 data-i18n="h1">Games made <b>to order</b></h1>
+    <p class="tagline" data-i18n="tagline">Play our games and see what a similar one costs and how long it takes.</p>
+  </header>
+
+  <nav class="ladder" id="ladder" aria-label="Prices"></nav>
+  <p class="fine" data-i18n="fine">Prices and timelines are estimates for a similar game. We confirm both after a short brief, before work starts.</p>
+
+  <main>
+    <div id="groups"></div>
+
+    <section id="services">
+      <h2 class="sec-title" style="--c:var(--green)" data-i18n="s_title">Release and promotion</h2>
+      <div class="turnkey">
+        <div>
+          <h3 data-i18n="tk_h">A turnkey Google Play release</h3>
+          <p class="desc" data-i18n="tk">We build the game and prepare its release. For example, a game on the level of 100 Miles with its release costs $1,700.</p>
+          <dl class="bundle"><div><dt id="b-game">+$200</dt><dd data-i18n="b_game">on top of the game price, ordered together</dd></div><div><dt id="b-all">$280</dt><dd data-i18n="b_all">the whole release on its own, for your game</dd></div></dl>
+        </div>
+        <ol id="steps"></ol>
+      </div>
+      <div class="offer" id="services-list"></div>
+      <p class="fine left" data-i18n="s_note">Each service can also be ordered on its own. Google decides on production access, so we do the preparation and the application but cannot promise approval.</p>
+    </section>
+
+    <section id="contact">
+      <div class="contact">
+        <h2 data-i18n="c_h">Tell us about your game</h2>
+        <p data-i18n="c">Send the idea, one or two similar games, the platform and your budget. We will reply with a scope, a price and a date.</p>
+        <div class="cta">
+          <a class="btn main" id="tg" href="https://t.me/yurius_dev" target="_blank" rel="noopener"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#29a9eb"/><path d="M18 7L5.5 12l4 1.3 1.4 4 2.1-2.7 3.4 2.7z" fill="#fff"/></svg></span><span>Telegram<small>@yurius_dev</small></span></a>
+          <a class="btn" id="mail" href="#contact"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3" fill="#2f9bff"/><path d="M3 7l9 6 9-6" fill="none" stroke="#fff" stroke-width="2"/></svg></span><span>Email<small id="mail-text"></small></span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p class="legal"><a href="../" data-i18n="f1">All games</a> · <a href="../publishers/" data-i18n="f2">For publishers</a> · <a href="../portfolio/en.html" data-i18n="f3">Portfolio</a> · <a href="../privacy/" data-i18n="f4">Privacy policies</a></p>
+  </footer>
+</div>
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Screenshot"><img id="lb-img" alt=""></div>
+<script src="custom.js"></script>
+</body>
+</html>

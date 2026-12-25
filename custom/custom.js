@@ -9,7 +9,7 @@
   var PRICE = {
     adventure: { price: '$1,500', en: '1–2 months', ru: '1–2 месяца' },
     party:     { price: '$1,000', en: '1 month',    ru: '1 месяц' },
-    runner:    { price: '$300',   en: '2–3 weeks',  ru: '2–3 недели' },
+    runner:    { price: null },
     chat:      { price: null },
     casual:    { price: null }
   };

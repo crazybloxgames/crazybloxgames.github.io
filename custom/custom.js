@@ -7,11 +7,12 @@
   var TG = 'https://t.me/yurius_dev';
 
   var PRICE = {
-    adventure: { price: '$1,500', en: '1–2 months', ru: '1–2 месяца' },
-    party:     { price: '$1,000', en: '1 month',    ru: '1 месяц' },
-    runner:    { price: null },
-    chat:      { price: null },
-    casual:    { price: null }
+    adventure: { price: '$1,500–2,500', en: '1–2 months', ru: '1–2 месяца' },
+    party:     { price: '$1,000–1,500', en: '1 month',    ru: '1 месяц' },
+    runner:    { price: '$400–700', en: '2–3 weeks',  ru: '2–3 недели' },
+    chat:      { price: '$600–900', en: '1 month',    ru: '1 месяц' },
+    casual:    { price: '$400–700', en: '2–3 weeks',  ru: '2–3 недели' },
+    obby:      { price: '$700–1,000', en: '1 month',  ru: '1 месяц' }
   };
 
   // Услуги: цены выбраны 25.12.2026. price: null = «Цена по запросу».
@@ -84,7 +85,7 @@
       { name: 'Minecart: Gem Sort', poster: ROOT + 'img/minecart-banner.webp', video: FOLIO + 'video/minecart.mp4', shots: shots('minecart'), links: [pg('minecart-gem-sort-puzzle'), gp('games.minecart.gemsortpuzzle')],
         en: ['Send mine carts along the rails and sort the gems by color.', ['Color sorting', 'Logic levels', 'Gold mine setting']],
         ru: ['Отправляешь вагонетки по рельсам и сортируешь самоцветы по цветам.', ['Сортировка по цветам', 'Логические уровни', 'Золотая шахта']] },
-      { name: 'Obby Prison Escape', poster: ROOT + 'img/prisonescape-banner.webp', video: FOLIO + 'video/obby-prison.mp4', shots: shots('prisonescape'), links: [pg('prison-escape-push-the-guards'), gp('com.memetok.push.fall.dudes')],
+      { name: 'Obby Prison Escape', price: 'obby', poster: ROOT + 'img/prisonescape-banner.webp', video: FOLIO + 'video/obby-prison.mp4', shots: shots('prisonescape'), links: [pg('prison-escape-push-the-guards'), gp('com.memetok.push.fall.dudes')],
         en: ['Break out of prison and push the guards off the platforms with a foam stick.', ['Ragdoll physics', '40 levels', 'Weapons, skins and pets']],
         ru: ['Сбегаешь из тюрьмы и сталкиваешь охрану с платформ мягкой палкой.', ['Физика рэгдолл', '40 уровней', 'Оружие, скины и питомцы']] },
       { name: 'Paper Plane Rings', poster: ROOT + 'img/paperplane-banner.webp', video: FOLIO + 'video/paper-plane-rings.mp4', shots: shots('paperplane'), links: [pg('paper-plane-rings')],
@@ -94,17 +95,17 @@
   ];
 
   var T = {
-    en: { like: 'A similar game', ask: 'Price on request', askNote: 'Depends on story and content', play: 'Play in browser', store: 'Android', demo: 'Play the demo', demoNote: 'First 3 camps',
+    en: { like: 'Estimated budget for a similar game', ask: 'Price on request', askNote: 'Depends on story and content', play: 'Play in browser', store: 'Android', demo: 'Play the demo', demoNote: 'First 3 camps',
           order: 'I want one like this', orderNote: 'Message on Telegram', video: 'Video', pause: 'Pause', msg: 'Hi! I would like a game similar to {g}.', shot: 'Screenshot {n} of {g}', site: 'Games made to order · CrazyBlox Games' },
-    ru: { like: 'Похожая игра', ask: 'Цена по запросу', askNote: 'Зависит от сюжета и объёма', play: 'Играть в браузере', store: 'Android', demo: 'Играть в демо', demoNote: 'Первые 3 лагеря',
+    ru: { like: 'Примерный бюджет похожей игры', ask: 'Цена по запросу', askNote: 'Зависит от сюжета и объёма', play: 'Играть в браузере', store: 'Android', demo: 'Играть в демо', demoNote: 'Первые 3 лагеря',
           order: 'Хочу похожую', orderNote: 'Написать в Telegram', video: 'Ролик', pause: 'Пауза', msg: 'Здравствуйте! Хочу игру, похожую на {g}.', shot: 'Скриншот {n}: {g}', site: 'Игры под заказ · CrazyBlox Games' }
   };
   var RU = {
     h1: 'Игры <b>под заказ</b>',
     tagline: 'Поиграйте в наши игры и сразу посмотрите, сколько стоит похожая и за какой срок мы её сделаем.',
-    fine: 'Цены и сроки примерные, для похожей игры. Точные назовём после короткого описания задачи, до начала работы.',
+    fine: 'Это примерный бюджет на похожую игру: итог зависит от числа уровней, графики и площадок. Точную цену и срок назовём после короткого описания задачи, до начала работы.',
     s_title: 'Выпуск и продвижение',
-    tk_h: 'Игра под ключ в Google Play', tk: 'Сделаем игру и подготовим её выпуск. Например, игра уровня 100 Miles вместе с выпуском стоит $1,700.',
+    tk_h: 'Игра под ключ в Google Play', tk: 'Сделаем игру и подготовим её выпуск. Например, игра уровня 100 Miles вместе с выпуском стоит от $1,700.',
     b_game: 'к цене игры, если заказать вместе', b_all: 'весь выпуск отдельно, для вашей игры',
     s_note: 'Любую услугу можно заказать и отдельно. Решение о выпуске принимает Google: мы готовим всё и подаём заявку, но одобрение обещать не можем.',
     c_h: 'Расскажите о своей игре', c: 'Пришлите идею, одну-две похожие игры, площадку и бюджет. Ответим, что войдёт в игру, сколько она стоит и когда будет готова.',
@@ -164,7 +165,7 @@
     var t = T[lang], c = el('article', 'card'), b = el('div', 'body');
     add(b, el('h3', '', g.name), el('p', 'desc', g[lang][0]));
     var has = el('ul', 'has'); g[lang][1].forEach(function (x) { has.appendChild(el('li', '', x)); });
-    add(b, has, deal(PRICE[group.id]));
+    add(b, has, deal(PRICE[g.price || group.id]));
     var s = el('div', 'stores');
     s.appendChild(btn(TG + '?text=' + encodeURIComponent(t.msg.replace('{g}', g.name)), t.order, t.orderNote, ICON.tg, true));
     g.links.forEach(function (l) {

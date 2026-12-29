@@ -1,0 +1,94 @@
+[
+ {
+  "file": "key_01.wav",
+  "low": true
+ },
+ {
+  "file": "key_02.wav",
+  "low": false
+ },
+ {
+  "file": "key_03.wav",
+  "low": true
+ },
+ {
+  "file": "key_04.wav",
+  "low": true
+ },
+ {
+  "file": "key_05.wav",
+  "low": false
+ },
+ {
+  "file": "key_06.wav",
+  "low": false
+ },
+ {
+  "file": "key_07.wav",
+  "low": false
+ },
+ {
+  "file": "key_08.wav",
+  "low": false
+ },
+ {
+  "file": "key_09.wav",
+  "low": true
+ },
+ {
+  "file": "key_10.wav",
+  "low": false
+ },
+ {
+  "file": "key_11.wav",
+  "low": false
+ },
+ {
+  "file": "key_12.wav",
+  "low": false
+ },
+ {
+  "file": "key_13.wav",
+  "low": false
+ },
+ {
+  "file": "key_14.wav",
+  "low": false
+ },
+ {
+  "file": "key_15.wav",
+  "low": false
+ },
+ {
+  "file": "key_16.wav",
+  "low": true
+ },
+ {
+  "file": "key_17.wav",
+  "low": false
+ },
+ {
+  "file": "key_18.wav",
+  "low": true
+ },
+ {
+  "file": "key_19.wav",
+  "low": false
+ },
+ {
+  "file": "key_20.wav",
+  "low": false
+ },
+ {
+  "file": "key_21.wav",
+  "low": true
+ },
+ {
+  "file": "key_22.wav",
+  "low": false
+ },
+ {
+  "file": "key_23.wav",
+  "low": false
+ }
+]

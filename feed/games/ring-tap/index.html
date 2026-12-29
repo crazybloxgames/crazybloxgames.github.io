@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ритм-круг</title>
+</head>
+<body>
+<script src="../kit.js"></script>
+<script>
+'use strict';
+const K = Kit, { W, H, C } = K, g = K.g;
+const CX = W / 2, CY = 500, R = 190;
+let life = 1, ang, spd, dirn, target, tw, passed, pulse, hue;
+const TAU = Math.PI * 2;
+function norm(a) { return ((a % TAU) + TAU) % TAU; }
+function newTarget() {
+  tw = Math.max(0.32, 0.62 - K.score * 0.012);
+  target = norm(ang + dirn * K.rand(1.3, 2.8));
+  passed = false;
+}
+function delta() { let d = norm(target - ang); if (d > Math.PI) d -= TAU; return d; } // >0 впереди (при dirn=1)
+const NOTES = [1, 1.122, 1.26, 1.498, 1.682, 2, 1.682, 1.498]; // пентатоника: попадания складываются в мелодию
+function miss() { if (life > 0) { life--; K.shake(10); K.sfx('bonk'); K.floatText(K.L('Ещё шанс!', 'One more chance!'), CX, CY - 260, C.white); dirn *= -1; spd = Math.max(2.6, spd - 0.3); newTarget(); } else K.over(); }
+K.run({
+  id: 'ring-tap', title: { ru: 'Ритм-круг', en: 'Rhythm Ring' }, hint: { ru: 'Тап, когда стрелка в цели', en: 'Tap when the hand hits the target' }, gesture: 'tap', bg: ['#14163A', '#3B1E6B'],
+  reset() { life = 1; ang = -Math.PI / 2; spd = 2.6; dirn = 1; pulse = 0; hue = 0; newTarget(); },
+  idle(dt) { ang += dt * 1.5; },
+  update(dt, inp) {
+    ang += spd * dirn * dt; pulse = Math.max(0, pulse - dt * 3);
+    const d = delta() * dirn;
+    if (inp.taps.length) {
+      if (Math.abs(d) < tw / 2) {
+        K.score++; K.sfx('coin', { rate: NOTES[K.score % 8] * 0.8 }); pulse = 1; hue++; K.shake(5);
+        const ex = CX + Math.cos(ang) * R, ey = CY + Math.sin(ang) * R;
+        K.burst(ex, ey, K.BRIGHT[hue % 6], 16, 280);
+        if (Math.abs(d) < tw / 6) K.floatText(K.L('Идеально!', 'Perfect!'), CX, CY - 260, C.yellow);
+        dirn *= -1; spd = Math.min(6.2, spd + 0.17); newTarget();
+      } else { miss(); return; }
+    }
+    if (d < -tw / 2 - 0.05) miss();
+  },
+  ai(inp, dt) { if (Math.abs(delta()) < Math.max(0.05, spd * dt * 0.6)) inp.taps.push({ x: 0, y: 0 }); },
+  revive() { spd = Math.max(2.6, spd - 0.6); newTarget(); },
+  draw() {
+    const col = K.BRIGHT[hue % 6];
+    const pr = R + 20 + pulse * 40;
+    g.strokeStyle = 'rgba(255,255,255,' + (0.15 + pulse * 0.3) + ')'; g.lineWidth = 6;
+    g.beginPath(); g.arc(CX, CY, pr, 0, TAU); g.stroke();
+    // кольцо из студов
+    for (let i = 0; i < 32; i++) {
+      const a = i / 32 * TAU, x = CX + Math.cos(a) * R, y = CY + Math.sin(a) * R;
+      g.fillStyle = '#2B2F66'; g.beginPath(); g.arc(x, y + 3, 15, 0, 7); g.fill();
+      g.fillStyle = '#3E4590'; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill();
+    }
+    g.strokeStyle = col; g.lineWidth = 38; g.lineCap = 'round';
+    g.beginPath(); g.arc(CX, CY, R, target - tw / 2, target + tw / 2); g.stroke();
+    g.strokeStyle = K.shade(col, 0.4); g.lineWidth = 12;
+    g.beginPath(); g.arc(CX, CY, R, target - tw / 2, target + tw / 2); g.stroke();
+    // стрелка
+    g.strokeStyle = '#fff'; g.lineWidth = 12;
+    g.beginPath(); g.moveTo(CX, CY); g.lineTo(CX + Math.cos(ang) * (R + 30), CY + Math.sin(ang) * (R + 30)); g.stroke();
+    g.lineCap = 'butt';
+    K.block(CX - 50, CY - 50, 100, 100, col, false, 22);
+    K.text(String(K.score), CX, CY - 4, 50); K.icon('heart', CX, 190, 44); if (!life) { g.fillStyle = 'rgba(20,22,58,.65)'; g.fillRect(CX - 26, 164, 52, 52); }
+  },
+  noHud: true,
+});
+</script>
+</body>
+</html>

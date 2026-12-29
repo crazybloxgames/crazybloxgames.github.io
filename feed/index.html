@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CrazyBlox Games: play feed</title>
+<meta name="description" content="Scroll and play CrazyBlox games right in the feed.">
+<meta property="og:title" content="CrazyBlox Games: scroll and play">
+<meta property="og:description" content="Swipe through our games and play right in the feed.">
+<meta property="og:image" content="https://crazybloxgames.github.io/img/ballblox-banner.webp">
+<meta property="og:url" content="https://crazybloxgames.github.io/feed/">
+<meta name="theme-color" content="#0b1020">
+<link rel="icon" href="logo.webp">
+<link rel="stylesheet" href="feed.css">
+</head>
+<body>
+<main id="feed" tabindex="-1"><div id="posts"></div></main>
+<section id="grid" hidden></section>
+<nav id="tabs"><button id="tabFeed"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="m10.500 9 4 3-4 3z"/></svg></button><button id="tabGrid"><svg viewBox="0 0 24 24"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z"/></svg></button></nav>
+<nav id="nav"><button id="up"><svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg></button><button id="down"><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></button></nav>
+<div id="hint" hidden><img src="hand.svg" alt=""></div>
+<dialog id="shop"></dialog>
+<div id="toast" role="status"></div>
+<script src="games.js"></script>
+<script src="order.js"></script>
+<script src="feed.js"></script>
+</body>
+</html>

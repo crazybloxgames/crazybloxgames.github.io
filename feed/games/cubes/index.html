@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Cube Mountain</title>
+</head>
+<body>
+<script src="../kit.js"></script>
+<script type="module">
+import { K, THREE, createWorld, box, put, human, coin, label, tree } from '../lib/kit3d.js';
+// Гора кубов: ведёшь пальцем, кубы под ногами, стены снимают их снизу, на финише лестница множителей.
+const w = createWorld({ sky: '#9BE1FF', near: 45, far: 110, hfov: 42 }), HW = 3.2, S = 1.05;
+const TUNE = { speed: 9.5, speedLv: 0.4, maxSpeed: 15, len: 270, lenLv: 20, maxLen: 480 };
+let level = 1, z = 0, x = 0, tx = 0, stack = [], hero, items = [], len = 0, speed = 0, coins = 0, phase = 'run', endT = 0, vy = 0, hy = 0, mult = 1, step = 0, lost = [], drop = 0, streak = 0;
+const wob = () => Math.sin(K.t * 9) * 0.05;
+function cube(col = '#FF9F1C') { return box(1, 1, 1, col, { studs: 1 }); }
+const COLS = ['#FF9F1C', '#FFC312', '#FF7A3D'];
+function build() {
+  w.clear(); items = []; lost = []; stack = []; len = Math.min(TUNE.maxLen, TUNE.len + level * TUNE.lenLv);
+  hero = human(); w.root.add(hero);
+  for (let i = 0; i < 2; i++) addCube();
+  // список участков: кубы → стена / яма / развилка. have — сколько кубов у внимательного игрока
+  const holes = []; let zz = 16, have = 2, k = 0;
+  while (zz < len - 20) {
+    const n = K.irand(3, 4 + Math.min(2, level >> 1)), fork = k > 1 && Math.random() < 0.35;
+    if (fork) { // слева безопасно и мало, справа много, но за кубами низкие барьеры
+      const s = K.pick([-1, 1]);
+      for (let i = 0; i < 5; i++) { pick(s * 2.1, zz + i * 2.2); if (i < 2) pick(-s * 2.1, zz + i * 3); }
+      block(s * 2.1, zz + 12.5, 1.9, 1); have += 3; zz += 18;
+    } else {
+      let px = K.rand(-2, 2); for (let i = 0; i < n; i++) { pick(px, zz + i * 2.6); px = K.clamp(px + K.rand(-1.6, 1.6), -2.5, 2.5); }
+      for (let i = 0; i < 3; i++) gold(K.clamp(-px, -2.4, 2.4), zz + i * 2.4 + 1); have += n * 0.8; zz += n * 2.6 + 6;
+    }
+    const maxH = Math.max(1, Math.min(3 + Math.min(3, level >> 1), Math.floor(have * 0.6)));
+    if (level > 1 && k > 0 && Math.random() < 0.3) { const L = Math.min(maxH, K.irand(1, 3)) * 1.6; holes.push([zz, zz + L]); have -= L / 1.6; zz += L + 9; }
+    else { // стена из пяти столбиков разной высоты: всегда есть низкий
+      const low = K.irand(0, 4), hs = Array.from({ length: 5 }, (_, i) => (i === low ? Math.max(1, maxH - 1) : Math.min(maxH + (Math.random() < 0.4 ? 1 : 0), maxH + 1)));
+      hs.forEach((h, i) => block((i - 2) * 1.3, zz, 1.28, h)); have -= Math.max(1, maxH - 1) + 0.4; zz += 12;
+    }
+    k++;
+  }
+  // дорога с разрывами
+  let a = -14; const seg = (b) => { if (b > a) { put(w.root, box(HW * 2 + 0.6, 1, b - a, '#7C8CFF', { studs: 0.5 }), 0, -0.5, -(a + b) / 2); for (const s of [-1, 1]) put(w.root, box(0.35, 0.5, b - a, '#ffffff'), s * (HW + 0.45), 0.1, -(a + b) / 2); } };
+  for (const [h0, h1] of holes) { seg(h0); a = h1; items.push({ t: 'hole', z: h0, z1: h1, n: 0 }); }
+  seg(len);
+  // лестница множителей: каждая ступень снимает куб
+  for (let i = 0; i < 10; i++) { const c = ['#2ED573', '#2F9BFF', '#8E5BFF', '#FF9F1C', '#FF3B3B'][i % 5]; put(w.root, box(HW * 2 + 0.6, i + 1, 3, c, { studs: 0.5 }), 0, (i + 1) / 2 - 0.02, -(len + 1.5 + i * 3)); put(w.root, label('×' + (i + 1), 2.4, 1.0), 0, i + 0.52, -(len + i * 3 - 0.03)); }
+  put(w.root, box(HW * 2 + 0.6, 11, 14, '#FFD60A', { studs: 0.5 }), 0, 5.5, -(len + 37));
+  for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1, t = tree(); t.scale.setScalar(K.rand(1.2, 2)); put(w.root, t, s * K.rand(9, 16), -4, -i * len / 24); put(w.root, box(K.rand(5, 9), 3, K.rand(5, 9), '#6BE33B', { studs: 0.5 }), t.position.x, -5.4, t.position.z); }
+}
+function pick(px, pz) { const m = cube(K.pick(COLS)); put(w.root, m, px, 0.5, -pz); items.push({ t: 'cube', x: px, z: pz, m }); }
+function gold(px, pz) { const m = coin(1); put(w.root, m, px, 0.9, -pz); items.push({ t: 'coin', x: px, z: pz, m }); }
+function block(bx, bz, bw, h) {
+  const m = new THREE.Group(); for (let i = 0; i < h; i++) put(m, box(bw, 0.98, 1, i % 2 ? '#E8434F' : '#C92F42'), 0, i + 0.5, 0);
+  put(w.root, m, bx, 0, -bz); const l = put(m, label(String(h), 0.9, 0.7), 0, h + 0.45, 0.55); items.push({ t: 'wall', x: bx, z: bz, w: bw, h, m, l });
+}
+function addCube() { const m = cube(COLS[stack.length % 3]); w.root.add(m); stack.push({ m, y: stack.length }); hy = stack.length; }
+// n нижних кубов остаются позади
+function lose(n, pz) { for (let i = 0; i < n && stack.length; i++) { const c = stack.shift(); c.m.position.set(x, i + 0.5, -pz + 1.02); lost.push(c.m); } K.shake(5 + n * 2); K.sfx('bonk', { rate: 1 }); drop = 0.12; }
+function fail() { phase = 'fall'; endT = 0; vy = 5; K.sfx('bonk'); }
+function finish() { phase = 'win'; endT = 0; const n = Math.max(1, mult); K.score = coins * n + n * 10; K.confetti(); K.sfx('star'); K.save({ level: level + 1 }); }
+function place(dt) {
+  for (let i = 0; i < stack.length; i++) { const c = stack[i]; c.y = drop > 0 ? c.y : Math.max(i, c.y - dt * 14); if (c.y < i) c.y = i; c.m.position.set(x + wob() * i * 0.25, c.y + 0.5, -z); c.m.rotation.y = 0; }
+  const top = stack.length ? stack[stack.length - 1].y + 1 : 0; hy = phase === 'fall' ? hy : Math.max(top, 0); hero.position.set(x + wob() * stack.length * 0.25, hy, -z);
+}
+let cy = 0;
+function camera(dt) { const h = stack.length; cy += (h * 0.55 + (phase === 'stairs' || phase === 'win' ? step * 0.9 : 0) - cy) * Math.min(1, dt * 3 || 1); w.cam.position.set(x * 0.45 + 2.2, 7.2 + cy * 0.95, -z + 11 + cy * 1.25); w.cam.lookAt(x * 0.5, 1.6 + cy * 0.95, -z - 7); w.follow(x, -z); }
+const near = (t) => items.filter((o) => o.t === t && o.z > z).sort((a, b) => a.z - b.z)[0];
+Kit.run({
+  id: 'cubes', gesture: 'drag', waitTap: true, noHud: true,
+  title: { ru: 'Гора кубов', en: 'Cube Mountain' }, hint: { ru: 'Веди пальцем, собирай кубы', en: 'Drag to collect cubes' },
+  reset() { level = K.data.level || 1; z = 0; x = tx = 0; coins = 0; phase = 'run'; endT = 0; mult = 1; step = 0; drop = 0; streak = 0; cy = 0; speed = Math.min(TUNE.maxSpeed, TUNE.speed + level * TUNE.speedLv); build(); place(1); camera(0); },
+  reskin() { if (hero) { const p = hero.position.clone(); w.root.remove(hero); hero = human(); hero.position.copy(p); hero.rotation.y = Math.PI; w.root.add(hero); } },
+  revive() { phase = 'run'; for (let i = 0; i < 5; i++) addCube(); items = items.filter((o) => { const k = o.t === 'cube' || o.t === 'coin' || o.z > z + 6; if (!k && o.m) w.root.remove(o.m); return k; }); hero.rotation.set(0, 0, 0); if (items.some((o) => o.t === 'hole' && z < o.z1 && z > o.z - 3)) z += 4; },
+  cheat() { for (let i = 0; i < 8; i++) addCube(); z = len - 1; items = []; },
+  ai(inp, dt) {
+    const wl = near('wall'), c = items.filter((o) => (o.t === 'cube' || o.t === 'coin') && !o.got && o.z > z + 0.5).sort((a, b) => a.z - b.z)[0]; let to = x;
+    if (wl && (!c || wl.z < c.z + 3) && wl.z - z < 14) { const row = items.filter((o) => o.t === 'wall' && Math.abs(o.z - wl.z) < 0.5); if (row.length > 1) to = row.reduce((a, b) => (b.h < a.h ? b : a)).x; else to = -Math.sign(wl.x) * 2; } else if (c) to = c.x;
+    tx += K.clamp(to - tx, -dt * 7, dt * 7);
+  },
+  idle(dt) { if (hero) hero.anim('idle', K.t * 3); if (K.state === 'over' && phase === 'win') hero.anim('win', K.t * 8); for (const o of items) if (o.t === 'coin') o.m.rotation.y += dt * 3; },
+  update(dt, inp) {
+    tx = K.clamp(tx + inp.dx / 540 * 9.5 + ((inp.right ? 1 : 0) - (inp.left ? 1 : 0)) * dt * 9, -HW + 0.4, HW - 0.4); drop = Math.max(0, drop - dt); endT += dt;
+    if (phase === 'run') {
+      x += (tx - x) * Math.min(1, dt * 16); const z0 = z; z += speed * dt;
+      for (const o of items) {
+        if (o.t === 'coin' && !o.got) o.m.rotation.y += dt * 3;
+        if ((o.t === 'cube' || o.t === 'coin') && !o.got && Math.abs(o.z - z) < 0.9 && Math.abs(o.x - x) < 1.02) {
+          o.got = true; w.root.remove(o.m); streak++;
+          if (o.t === 'coin') { coins++; K.sfx('coin'); w.burst(o.x, 1, -o.z, '#FFD60A', 5, 4, 0.16); } else { addCube(); K.sfx('pop', { rate: Math.min(1.7, 0.9 + stack.length * 0.05) }); const p = w.project(x, hy + 2.4, -z); K.floatText('+1', p.x, p.y, '#FFD60A', 38); w.burst(x, 0.6, -z, '#FFC312', 6, 4, 0.2); }
+        }
+        if (o.t === 'wall' && !o.done && z0 < o.z - 0.98 && z >= o.z - 0.98) {
+          const row = items.filter((q) => q.t === 'wall' && !q.done && Math.abs(q.z - o.z) < 0.3); let h = 0; for (const q of row) { if (Math.abs(q.x - x) < q.w / 2 + 0.36) h = Math.max(h, q.h); q.done = true; if (q.l) q.l.visible = false; }
+          if (h) { streak = 0; if (K.invul > 0) continue; if (stack.length <= h - 1 || stack.length < h) { z = o.z - 1; lose(stack.length, o.z - 1); fail(); break; } lose(h, o.z - 1); const p = w.project(x, 3, -z); K.floatText('−' + h, p.x, p.y, '#FF5A5A', 46); }
+        }
+        if (o.t === 'hole' && z > o.z && z < o.z1 + 0.2 && K.invul <= 0) { const need = Math.ceil((z - o.z) / 1.6); if (need > o.n) { o.n = need; if (!stack.length) { fail(); vy = 0; break; } const c = stack.shift(); c.m.position.set(x, -0.5, -(o.z + (need - 0.5) * 1.6)); c.m.scale.z = 1.6; lost.push(c.m); K.sfx('whoosh', { rate: 0.8 }); } }
+      }
+      if (phase === 'run' && z >= len - 0.6) { phase = 'stairs'; K.sfx('whoosh'); mult = 0; step = 0; }
+      hero.rotation.y = Math.PI; hero.anim('ski', K.t * 6);
+    } else if (phase === 'stairs') {
+      x += (0 - x) * Math.min(1, dt * 6); z += speed * 0.9 * dt; const s = Math.floor((z - (len - 0.6)) / 3) + 1;
+      if (s > step) { if (stack.length && step < 10) { const c = stack.shift(); c.m.position.set(x, step + 0.5, -(len + step * 3 - 0.55)); lost.push(c.m); step++; mult = step; K.sfx('star', { rate: 0.8 + step * 0.08 }); K.shake(4); for (const q of stack) q.y += 0; } else { finish(); } }
+      hero.rotation.y = Math.PI; hero.anim('jump', K.t);
+    } else if (phase === 'win') { hero.rotation.y = 0; hero.anim('win', K.t * 8); if (endT > 1.1) K.over({ win: true, next: true, title: { ru: 'Гора ×' + mult, en: 'Mountain ×' + mult } }); }
+    else { vy -= 26 * dt; hy += vy * dt; const inHole = items.some((o) => o.t === 'hole' && z > o.z - 0.4 && z < o.z1); if (!inHole && hy < 0) { hy = 0; } hero.anim('fall', K.t * 5); if (endT > 0.75) { K.score = coins; K.over(); } }
+    if (phase === 'stairs' || phase === 'win') { // кубы едут по верху пройденных ступеней
+      for (let i = 0; i < stack.length; i++) stack[i].m.position.set(x, step + i + 0.5, -z); hy = step + stack.length; hero.position.set(x, hy, -z);
+    } else place(dt);
+    if (phase === 'run') K.score = coins; camera(dt);
+  },
+  draw() {
+    K.text(K.L('Уровень ', 'Level ') + level, 270, 78, 38); K.bar(z / len, 108); K.icon('coin', 238, 160, 34); K.text(coins, 262, 160, 34, K.C.yellow, 'left');
+    if (stack.length && K.state === 'play' && phase === 'run') { const p = w.project(x, hy + 2.6, -z); K.text(stack.length, p.x, p.y, 40); }
+  },
+});
+</script>
+</body>
+</html>

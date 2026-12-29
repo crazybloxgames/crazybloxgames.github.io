@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Obby Prison Escape — demo</title>
+</head>
+<body>
+<script src="../kit.js"></script>
+<script type="module">
+import { THREE, K, createWorld, box, put, human, label, coin } from '../lib/kit3d.js';
+// Демо Prison Escape: столкни охранников с платформы. Три этапа: один охранник, мост, начальник с суперударом. Арена новая, не из игры.
+const w = createWorld({ sky: '#FFB27A', near: 45, far: 110, hfov: 50 }), GUARD = { id: 'g', head: '#FFCF9E', shirt: '#2B3A8C', pants: '#1D2440', hat: 'cap', hatCol: '#1D2440' }, JAIL = { head: '#FFD60A', shirt: '#FF7A1A', pants: '#FF7A1A', hat: '' };
+const ST = [{ z: 0, w: 9, d: 11, g: [[0, 6.5, 1], [-2.6, 9, 1], [2.6, 9, 1]] }, { z: 19, w: 5.4, d: 17, g: [[-1.2, 5, 1], [1.2, 8, 1], [-1.2, 11, 1], [1.2, 14, 1], [-1.2, 16, 1], [1.2, 16, 1]] }, { z: 44, w: 11, d: 14, g: [[-3, 8, 1], [3, 8, 1], [0, 11, 2.1], [-3.6, 12, 1], [3.6, 12, 1], [0, 6, 1]] }];
+let p, hero, gs, st, gates, lives, phase, pt, power, anchor, ring, cam, ko, camZ, cd, wave;
+const skin = () => (K.skin.id === 'base' ? { ...K.skin, ...JAIL } : K.skin);
+function build() {
+  w.clear(); gates = []; ST.forEach((s, i) => {
+    put(w.root, box(s.w, 1.2, s.d, ['#B9C2D8', '#C98B5A', '#B9C2D8'][i], { studs: 0.7 }), 0, -0.6, -(s.z + s.d / 2)); put(w.root, box(s.w * 0.7, 14, s.d * 0.7, '#8892AE'), 0, -8.2, -(s.z + s.d / 2));
+    const g = new THREE.Group(), gz = s.z + s.d; for (const x of [-1.9, 1.9]) put(g, box(0.5, 4, 0.5, '#4A5270'), x, 2, 0); put(g, box(4.3, 0.5, 0.5, '#4A5270'), 0, 4, 0); const bars = new THREE.Group(); for (let k = 0; k < 6; k++) put(bars, box(0.16, 3.6, 0.16, '#2B3150'), -1.4 + k * 0.56, 1.8, 0); put(g, bars, 0, 0, 0); put(w.root, g, 0, 0, -gz + 0.3); gates.push({ bars, z: gz, open: 0 });
+    if (i < 2) put(w.root, box(3.2, 0.6, ST[i + 1].z - gz, '#FFD60A', { studs: 0.8 }), 0, -0.3, -(gz + (ST[i + 1].z - gz) / 2));
+  });
+  put(w.root, box(9, 1.2, 9, '#6BE33B', { studs: 0.7 }), 0, -0.6, -62.6); put(w.root, label(K.L('Свобода!', 'Freedom!'), 6, 1.6, { col: '#8CF5B5' }), 0, 4.6, -64);
+  for (let i = 0; i < 10; i++) { const s = i % 2 ? 1 : -1; put(w.root, box(5, 20, 5, i % 3 ? '#E08A5B' : '#C97548', { studs: 0.6 }), s * K.rand(15, 22), -9 + K.rand(0, 5), -i * 7.5); }
+  ring = put(w.root, new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 28), new THREE.MeshBasicMaterial({ color: '#FFD60A', transparent: true, side: 2 })), 0, 0.05, 0); ring.rotation.x = -Math.PI / 2; ring.visible = false;
+  hero = human(skin()); w.root.add(hero);
+}
+function enter(i) { st = i; for (const g of gs) w.root.remove(g.m); gs = ST[i].g.map(([x, dz, s]) => { const m = human(s > 1 ? { ...GUARD, shirt: '#8E1B2B', hatCol: '#8E1B2B' } : GUARD, s); w.root.add(m); return { x, z: ST[i].z + dz, y: 0, vx: 0, vz: 0, vy: 0, s, m, wind: 0, cd: K.rand(0.4, 1.4), hp: s > 1 ? 3 : 1, a: K.rand(0, 6) }; }); }
+const onFloor = (x, z) => ST.some((s, i) => (Math.abs(x) < s.w / 2 + 0.2 && z > s.z - 0.2 && z < s.z + s.d + 0.2) || (i < 2 && Math.abs(x) < 1.8 && z >= s.z + s.d && z <= ST[i + 1].z)) || (Math.abs(x) < 4.7 && z > 57.9 && z < 67.3);
+function place(i) { p = { x: 0, z: ST[i].z + 1.6, y: 0, vx: 0, vz: 0, vy: 0, dir: 0, sh: 0 }; }
+function push() {
+  if (cd > 0 || phase !== 'play') return; cd = 0.34; p.sh = 0.25; const sup = power >= 1; if (sup) power = 0; let n = 0; K.sfx('whoosh', { rate: sup ? 0.8 : 1.1 });
+  for (const g of gs) { if (g.fall) continue; const dx = g.x - p.x, dz = g.z - p.z, d = Math.hypot(dx, dz), R = (sup ? 5 : 2.5) + (g.s - 1) * 0.7; if (d > R) continue; const f = (dx * Math.sin(p.dir) + dz * Math.cos(p.dir)) / (d || 1); if (!sup && f < 0.1 && d > 1.3) continue; const k = (sup ? 21 : 12.5) / Math.pow(g.s, sup ? 0.75 : 1.9); g.vx = dx / (d || 1) * k; g.vz = dz / (d || 1) * k; g.wind = 0; g.cd = 0.7; g.stun = 0.5; n++; w.burst(g.x, 1.2 * g.s, -g.z, '#ffffff', 8, 5, 0.2); }
+  if (n) { K.sfx('bonk'); K.shake(sup ? 16 : 6); K.freeze(sup ? 0.09 : 0.04); if (!sup) power = Math.min(1, power + 0.26 * n); } if (sup) { w.burst(p.x, 1, -p.z, '#FFD60A', 30, 10, 0.35); }
+}
+function hurtFall() { lives--; K.sfx('bonk', { rate: 0.7 }); phase = lives > 0 ? 'respawn' : 'dead'; pt = 0; }
+K.run({
+  id: 'prison-demo', gesture: 'drag', waitTap: true, noHud: true,
+  title: { ru: 'Побег: толкай охрану', en: 'Prison Escape' }, hint: { ru: 'Беги и сталкивай охрану вниз', en: 'Run and push guards off' },
+  reset() { gs = []; build(); lives = 3; power = 0; ko = 0; phase = 'play'; pt = 0; cd = 0; anchor = null; place(0); enter(0); camZ = p.z; },
+  reskin() { if (hero) { w.root.remove(hero); hero = human(skin()); w.root.add(hero); } },
+  revive() { lives = 2; phase = 'play'; power = 1; place(st); },
+  cheat() { st = 2; for (const g of gs) w.root.remove(g.m); gs = []; for (const g of gates) g.open = 1; p.x = 0; p.z = 60; },
+  ai(inp) {
+    const g = gs.filter((q) => !q.fall).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; let tx = 0, tz = p.z + 5; if (g) { tx = g.x; tz = g.z; if (Math.hypot(tx - p.x, tz - p.z) < 2.1) { K.pressed = 'push'; const s = ST[st], back = Math.abs(p.x) > s.w / 2 - 1.4 || p.z < s.z + 1.5; if (g.wind > 0 && !back) { tx = p.x * 2 - g.x; tz = p.z * 2 - g.z; } } }
+    if (!g && Math.abs(p.x) > 0.8) tz = p.z; inp.right = tx - p.x > 0.25; inp.left = tx - p.x < -0.25; inp.up = tz - p.z > 0.25; inp.dn = tz - p.z < -0.25;
+  },
+  idle(dt) { pt += dt; draw3(dt); },
+  update(dt, inp) {
+    pt += dt; cd = Math.max(0, cd - dt); p.sh = Math.max(0, p.sh - dt); if (K.pressed === 'push' || inp.jump) push();
+    let mx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), mz = (inp.up ? 1 : 0) - (inp.dn ? 1 : 0);
+    if (inp.down) { if (!anchor) anchor = { x: inp.x, y: inp.y, t: 0, far: 0 }; const dx = inp.x - anchor.x, dy = inp.y - anchor.y, d = Math.hypot(dx, dy); anchor.t += dt; anchor.far = Math.max(anchor.far, d); if (d > 90) { anchor.x = inp.x - dx / d * 90; anchor.y = inp.y - dy / d * 90; } if (d > 12) { mx = dx / 60; mz = -dy / 60; } } else { if (anchor && anchor.far < 16 && anchor.t < 0.3) push(); anchor = null; }
+    const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
+    if (phase === 'respawn') { p.y -= 14 * dt; if (pt > 0.7) { phase = 'play'; place(st); for (const g of gs) { g.cd = 1.2; g.wind = 0; g.z = Math.max(g.z, ST[st].z + 5); } K.sfx('star'); K.invul = 1.2; } draw3(dt); return; }
+    if (phase === 'dead') { p.y -= 14 * dt; if (pt > 0.6) { K.score = ko * 10; K.over({ title: { ru: 'Охрана победила', en: 'The guards won' } }); } draw3(dt); return; }
+    if (phase === 'win') { if (pt > 1.3) { K.score = 100 + ko * 10 + lives * 20; K.over({ win: true, title: { ru: 'Побег удался!', en: 'You escaped!' } }); } draw3(dt); return; }
+    p.vx += (mx * 6.6 - p.vx) * Math.min(1, dt * (p.st > 0 ? 2.5 : 13)); p.vz += (mz * 6.6 - p.vz) * Math.min(1, dt * (p.st > 0 ? 2.5 : 13)); p.st = Math.max(0, (p.st || 0) - dt); p.x += p.vx * dt; p.z += p.vz * dt; if (l > 0.15) p.dir = Math.atan2(mx, mz);
+    // закрытая решётка держит
+    const gt = gates[st], alive = gs.filter((g) => !g.fall).length; if (!alive && !gt.open) { gt.open = 0.01; K.sfx('success'); const q = w.project(0, 4, -gt.z); K.floatText(K.L('Ворота открыты!', 'Gate is open!'), 270, 300, K.C.green, 40); } for (const g of gates) if (g.open && g.open < 1) g.open = Math.min(1, g.open + dt * 1.6);
+    if (gt.open < 0.5 && p.z > gt.z - 0.6) { p.z = gt.z - 0.6; } if (st < 2 && p.z > ST[st + 1].z + 0.8) { enter(st + 1); if (st === 2) K.floatText(K.L('Начальник тюрьмы!', 'The warden!'), 270, 300, '#FF8A8A', 42); }
+    if (p.z > 60) { phase = 'win'; pt = 0; K.confetti(); K.sfx('chest'); }
+    if (p.y <= 0 && !onFloor(p.x, p.z)) return hurtFall();
+    for (const g of gs) {
+      if (g.fall) { g.vy -= 26 * dt; g.y += g.vy * dt; g.x += g.vx * dt; g.z += g.vz * dt; continue; }
+      const dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz) || 1; g.cd -= dt; g.stun = Math.max(0, (g.stun || 0) - dt); const fr = Math.exp(-dt * 3.4); g.x += g.vx * dt; g.z += g.vz * dt; g.vx *= fr; g.vz *= fr; g.a += dt * 9;
+      if (!g.stun) { const reach = 1.5 + (g.s - 1) * 0.8; if (g.wind > 0) { g.wind -= dt; if (g.wind <= 0) { g.cd = g.s > 1 ? 1.3 : 1.5; K.sfx('whoosh', { rate: 0.8 }); if (d < reach + 0.7 && K.invul <= 0) { const k = g.s > 1 ? 15 : 10; p.vx = dx / d * k; p.vz = dz / d * k; p.st = 0.55; K.shake(9); K.sfx('bonk'); w.burst(p.x, 1.2, -p.z, '#ffffff', 8, 5); } } } else if (d < reach && g.cd <= 0) g.wind = 0.55; else if (d > reach * 0.85) { const v = (g.s > 1 ? 2.5 : 2.9) * dt; g.x += dx / d * v; g.z += dz / d * v; g.mv = 1; } g.dir = Math.atan2(dx, dz); }
+      for (const q of gs) if (q !== g && !q.fall) { const ex = g.x - q.x, ez = g.z - q.z, e = Math.hypot(ex, ez) || 0.01, m = 0.55 * (g.s + q.s); if (e < m) { g.x += ex / e * (m - e) * 0.5; g.z += ez / e * (m - e) * 0.5; } }
+      const S = ST[st]; if (Math.abs(g.x) > S.w / 2 + 0.25 || g.z < S.z - 0.3 || g.z > S.z + S.d + 0.3) { if (g.stun > 0 || Math.hypot(g.vx, g.vz) > 2) { g.fall = true; g.vy = 3; ko++; K.sfx('pop'); const q = w.project(g.x, 2, -g.z); K.floatText(K.L('Долой!', 'Bye!'), q.x, q.y, '#FFD60A', 40); K.score = ko * 10; } else { g.x = K.clamp(g.x, -S.w / 2, S.w / 2); g.z = K.clamp(g.z, S.z, S.z + S.d); } }
+    }
+    draw3(dt);
+  },
+  draw() {
+    K.text(K.L('Этап ', 'Stage ') + (st + 1) + '/3', 270, 78, 38); for (let i = 0; i < lives; i++) K.icon('heart', 270 + (i - (lives - 1) / 2) * 38, 124, 34);
+    if (K.state === 'play' && phase === 'play') { const v = K.view(), x = Math.max(360, Math.min(v.x + v.w - 186, 760)); K.btn(x, 760, 164, 130, power >= 1 ? '#FF9F1C' : '#2ED573', power >= 1 ? K.L('Супер!', 'Super!') : K.L('Толкай', 'Push'), { id: 'push', size: 30 }); const g = K.g; g.fillStyle = 'rgba(20,24,50,.55)'; K.rr(x, 902, 164, 16, 8); g.fill(); g.fillStyle = '#FFD60A'; K.rr(x + 2, 904, Math.max(8, 160 * power), 12, 6); g.fill(); if (anchor && anchor.far > 12) { g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.arc(anchor.x, anchor.y, 70, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.arc(K.inp.x, K.inp.y, 28, 0, 7); g.fill(); } }
+  },
+});
+function draw3(dt) {
+  hero.position.set(p.x, p.y, -p.z); const sp = Math.hypot(p.vx, p.vz); hero.rotation.y = Math.PI - p.dir; hero.anim(phase === 'win' ? 'win' : p.sh > 0 ? 'aim' : p.st > 0 ? 'fall' : sp > 0.7 ? 'run' : 'idle', phase === 'win' ? K.t * 8 : sp > 0.7 ? K.t * 13 : K.t * 3); if (phase === 'win') hero.rotation.y = 0;
+  let wr = null; for (const g of gs) { g.m.position.set(g.x, g.y, -g.z); g.m.visible = g.y > -30; g.m.rotation.y = Math.PI - (g.dir ?? Math.PI); g.m.anim(g.fall || g.stun > 0.2 ? 'fall' : g.wind > 0 ? 'jump' : 'run', g.a); if (g.wind > 0 && !g.fall) wr = g; }
+  ring.visible = !!wr; if (wr) { ring.position.set(wr.x, 0.06, -wr.z); const s = 1.2 + (0.55 - wr.wind) * 2.6 * wr.s; ring.scale.set(s, s, s); ring.material.color.set('#FF3B3B'); }
+  for (const g of gates) g.bars.position.y = -(g.open || 0) * 3.7; camZ += (p.z - camZ) * Math.min(1, dt * 5); w.cam.position.set(p.x * 0.35, 10.5, -camZ + 9.5); w.cam.lookAt(p.x * 0.45, 0, -camZ - 3.6); w.follow(p.x, -p.z);
+}
+</script>
+</body>
+</html>

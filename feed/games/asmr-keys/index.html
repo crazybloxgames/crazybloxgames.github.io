@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>ASMR Keyboard</title>
+<link rel="stylesheet" href="app.css">
+<style>
+/* старт, пауза, настройки и комнаты — ленточные или только в полной игре */
+#start, #pause, #pause-box, #panel, #room { display: none !important; }
+#dots { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 14px); left: 50%; transform: translateX(-50%); display: flex; gap: 7px; z-index: 3; pointer-events: none; }
+#dots i { width: 20px; height: 20px; border-radius: 6px; background: #151a3d; border: 3px solid #fff; box-shadow: 0 2px 0 rgba(0, 0, 0, .3); }
+#dots i.on { background: #2ed573; }
+@media (min-aspect-ratio: 1/1) { #dots { left: 84px; transform: none; } }
+.capture #hint { display: none !important; }
+html, body { touch-action: none; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+    <div id="stick"><i></i></div>
+    <button id="jump" data-t="jump"></button>
+    <div id="hint" data-t="hint"></div>
+    <div id="word"><div id="word-tiles"></div><div id="word-quiz" hidden><img alt="" /><ul></ul></div><p id="word-line"></p><div id="word-time"><i></i></div></div>
+    <div id="panel"></div>
+    <div id="room"></div>
+    <button id="pause" data-ta="pause"><img src="ui/pause.svg" alt="" /></button>
+    <div id="pause-box" role="dialog" data-ta="pause"><h2 data-t="pause"></h2><button id="snd"><img src="ui/sound.svg" alt="" /><span></span></button><button id="lang-flag" data-ta="langL"><span></span></button><button id="resume" data-t="resume"></button>
+      <div id="pause-test" hidden><button id="t-reward">Rewarded</button><button id="t-inter">Interstitial</button><button id="t-reward3"></button><button id="t-inter3"></button></div><small id="ver"></small></div>
+    <div id="start">
+      <button id="play" disabled data-t="loading"></button>
+      <p data-t="start1"></p>
+      <p><span class="for-pc" data-t="startPc"></span><span class="for-touch" data-t="startTouch"></span></p>
+      <small id="brand"></small>
+    </div>
+    
+<script type="module" src="app.js"></script>
+</body>
+</html>

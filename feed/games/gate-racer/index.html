@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Gate Racer</title>
+<link rel="stylesheet" href="ui/glossy/crazyblox-glossy.css">
+<link rel="stylesheet" href="app.css">
+<style>
+/* меню, гараж, пауза и итог — ленточные */
+#overlay-start, #overlay-result, #overlay-garage, #overlay-settings, #btn-settings, #debug-panel, .hud-right { display: none !important; }
+/* сверху слева и справа — «домой» и «пауза» ленты */
+@media (max-aspect-ratio: 1/1) { #hud { top: 54px !important; } }
+@media (min-aspect-ratio: 1/1) { .hud-place { margin-left: 70px; } }
+html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+/* надписи с анимацией по часам в ролике застывают прозрачными */
+.capture #hud *, .capture .banner, .capture .countdown { animation: none !important; transition: none !important; }
+.capture #float-layer { display: none; } /* живёт по часам, а ролик пишется по шагам */
+</style>
+</head>
+<body>
+<div id="app">
+      <canvas id="game"></canvas>
+      <div id="speed-lines"></div>
+      <div id="tags"></div>
+      <div id="float-layer"></div>
+
+      <div id="hud" hidden>
+        <div class="hud-top">
+          <div class="hud-place">
+            <b id="hud-place" class="t">1st</b><span class="t-thin place-of">/4</span>
+            <span id="hud-gap" class="gap-chip">+0 m</span>
+          </div>
+          <div class="hud-right">
+            <div class="pill hud-coins"><img src="./ui/glossy/coin.svg" alt="" /><b id="hud-coins">0</b></div>
+          </div>
+        </div>
+        <div id="hud-prog" class="hud-prog"><i class="prog-finish"></i></div>
+        <div class="hud-stats">
+          <span class="hs-speed"><img id="ico-speed" alt="" /><b id="hud-speed" class="t">100</b></span>
+          <span class="hs-fuel" id="hs-fuel"><img id="ico-fuel" alt="" /><span class="fb"><i id="hud-fuel"></i></span></span>
+        </div>
+        <div class="hud-bottom">
+          <span></span>
+          <div id="nitro-hint" class="nitro-hint" hidden><b class="t">PRESS!</b><img src="./ui/glossy/hand.svg" alt="" /></div>
+          <button id="btn-nitro" class="btn round purple nitro-btn" type="button">
+            <i class="nitro-ring"></i>
+            <img id="ico-nitro" alt="" />
+            <span class="nitro-pips"><i></i><i></i><i></i></span>
+          </button>
+        </div>
+      </div>
+
+      <div id="countdown" class="countdown t" hidden></div>
+      <div id="countdown-hint" class="countdown-hint t-thin" hidden></div>
+      <div id="banner" class="banner t" hidden></div>
+
+      <div id="overlay-start" class="overlay start">
+        <div class="start-top">
+          <div class="race-chip t-thin" id="race-n">RACE 1</div>
+        </div>
+        <div class="start-bottom">
+          <div class="legend">
+            <span class="lg"><img id="lg-speed" alt="" /><b class="t-thin">+100</b></span>
+            <span class="lg"><img id="lg-fuel" alt="" /><b class="t-thin">+40</b></span>
+            <span class="lg bad"><img id="lg-bad" alt="" /><b class="t-thin">−100</b></span>
+          </div>
+          <p class="tip t-thin" id="tip-gates">Speed is fun, but don't run out of fuel!</p>
+          <button id="btn-garage" class="btn orange garage-btn" type="button"><img src="./ui/glossy/skins.svg" alt="" /><span id="lbl-garage-btn">GARAGE</span></button>
+          <button id="btn-play" class="btn big green pulse play-btn" type="button"><img src="./ui/glossy/play.svg" alt="" /><span id="lbl-play">RACE!</span></button>
+          <p class="tip small t-thin" id="tip-ctrl">Swipe or tap left/right to change lanes</p>
+        </div>
+      </div>
+
+      <div id="overlay-result" class="overlay result" hidden>
+        <div class="res-top"><div id="res-ribbon" class="rib green"><span class="face">YOU WIN!</span></div></div>
+        <div class="res-card panel">
+          <ol id="res-list" class="res-list"></ol>
+          <div class="res-coins">
+            <span class="chip"><span id="lbl-coins-place">Place</span> <b id="res-coins-place">+100</b></span>
+            <span class="chip"><img src="./ui/glossy/coin.svg" alt="" /><span id="lbl-coins-track">Track</span> <b id="res-coins-track">+0</b></span>
+          </div>
+          <div id="res-newcar" class="res-newcar t-thin" hidden></div>
+          <div class="res-total"><img src="./ui/glossy/coin.svg" alt="" /><b id="res-total" class="t">+100</b></div>
+          <div class="res-buttons">
+            <button id="btn-x3" class="btn purple" type="button"><img src="./ui/glossy/video.svg" alt="" /><span id="lbl-x3">×3</span></button>
+            <button id="btn-res-garage" class="btn orange" type="button"><img src="./ui/glossy/skins.svg" alt="" /><span id="lbl-res-garage">GARAGE</span></button>
+            <button id="btn-next" class="btn big green" type="button"><span id="lbl-next">NEXT RACE</span><img src="./ui/glossy/play.svg" alt="" /></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="overlay-garage" class="overlay garage" hidden>
+        <div class="gar-top">
+          <button id="btn-gar-close" class="btn sq blue" type="button"><img src="./ui/glossy/arrow-up.svg" alt="" class="back-ico" /></button>
+          <div class="rib blue gar-ribbon"><span class="face" id="lbl-garage">GARAGE</span></div>
+          <div class="pill gar-coins"><img src="./ui/glossy/coin.svg" alt="" /><b id="gar-coins">0</b></div>
+        </div>
+        <div class="gar-card panel">
+          <div class="gar-head"><b id="gar-name" class="t">Car</b><span id="gar-desc" class="gar-desc">-</span></div>
+          <div class="gar-stats">
+            <span id="lbl-st-speed">Speed</span><div class="bar"><i id="st-speed"></i></div>
+            <span id="lbl-st-tank">Tank</span><div class="bar gold"><i id="st-tank"></i></div>
+            <span id="lbl-st-nitro">Nitro</span><div class="bar fire"><i id="st-nitro"></i></div>
+          </div>
+          <button id="btn-gar-action" class="btn big green gar-action" type="button"><span>SELECT</span></button>
+          <div id="gar-strip" class="gar-strip"></div>
+        </div>
+      </div>
+
+      <!-- пауза ⏸ (правило студии): звук, музыка, язык; внизу «В меню» слева, «Продолжить» справа -->
+      <button id="btn-settings" class="btn sq blue btn-settings" type="button"><img src="./ui/glossy/pause.svg" alt="" /></button>
+      <div id="overlay-settings" class="overlay modal" hidden>
+        <div class="modal-card panel">
+          <div class="modal-head"><div class="rib blue" id="pause-title"><span class="face" id="lbl-settings">PAUSE</span></div></div>
+          <div class="set-row"><span id="lbl-set-sound">Sound</span>
+            <button id="set-sound" class="btn sm" type="button"><img id="set-sound-ico" src="./ui/glossy/sound.svg" alt="" /><span id="set-sound-lbl">ON</span></button></div>
+          <div class="set-row"><span id="lbl-set-music">Music</span>
+            <button id="set-music" class="btn sm" type="button"><img id="set-music-ico" src="./ui/glossy/sound.svg" alt="" /><span id="set-music-lbl">ON</span></button></div>
+          <div class="set-row"><span id="lbl-set-lang">Language</span>
+            <button id="set-lang" class="btn sm" type="button"><img id="set-lang-ico" src="./ui/glossy/lang-en.svg" alt="" /><span id="set-lang-lbl">EN</span></button></div>
+          <div id="ad-test" class="ad-test" hidden>
+            <button id="btn-test-rewarded" class="btn sm purple" type="button">Show Rewarded</button>
+            <button id="btn-test-inter" class="btn sm purple" type="button">Show Interstitial</button>
+            <button id="btn-test-rewarded-3s" class="btn sm purple" type="button">Rewarded +3 s</button>
+            <button id="btn-test-inter-3s" class="btn sm purple" type="button">Interstitial +3 s</button>
+          </div>
+          <div class="pause-row">
+            <button id="btn-pause-menu" class="btn orange" type="button"><img src="./ui/glossy/home.svg" alt="" /><span id="lbl-pause-menu">MENU</span></button>
+            <button id="btn-resume" class="btn big green" type="button"><img src="./ui/glossy/play.svg" alt="" /><span id="lbl-resume">RESUME</span></button>
+          </div>
+          <div class="build-version"></div>
+        </div>
+      </div>
+
+      <div id="debug-panel" hidden>
+        <div class="dbg-row"><b>DEBUG</b> <span id="dbg-fps">-</span> <span id="dbg-state">-</span></div>
+        <div class="dbg-row" id="dbg-info"></div>
+        <div class="dbg-row">
+          <button id="dbg-nitro" type="button">+Nitro</button>
+          <button id="dbg-fuel0" type="button">Fuel 0</button>
+          <button id="dbg-speed" type="button">+1000 SPD</button>
+          <button id="dbg-finish" type="button">→Finish</button>
+          <button id="dbg-auto" type="button">Auto: off</button>
+        </div>
+      </div>
+    </div>
+    
+<script type="module" src="app.js"></script>
+</body>
+</html>

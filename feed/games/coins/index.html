@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Сундук монет</title>
+</head>
+<body>
+<script src="../kit.js"></script>
+<script>
+'use strict';
+const K = Kit, { W, H, C } = K, g = K.g;
+const CX = W / 2, CY = 560, CW = 260, CHh = 190;
+let lives = 2, warn = 0, coins, combo, comboT, bomb, bombT, gold, goldT, squash, aiT;
+function inChest(t) { return Math.abs(t.x - CX) < CW / 2 + 20 && t.y > CY - CHh / 2 - 60 && t.y < CY + CHh / 2 + 20; }
+K.run({
+  id: 'coins', title: { ru: 'Сундук монет', en: 'Coin Chest' }, hint: { ru: 'Тапай сундук. Бомбу не трогай!', en: 'Tap the chest, not the bomb!' }, gesture: 'tap', bg: ['#B5654A', '#FFB86B'],
+  reset() { lives = 2; warn = 0; coins = []; combo = 1; comboT = 0; bomb = 0; bombT = K.rand(3, 5); gold = null; goldT = K.rand(4, 7); squash = 0; aiT = 0; },
+  idle(dt) { squash = Math.max(0, squash - dt * 4); },
+  update(dt, inp) {
+    comboT -= dt; if (comboT <= 0) combo = 1;
+    squash = Math.max(0, squash - dt * 5);
+    bombT -= dt;
+    if (bomb > 0) { bomb -= dt; if (bomb <= 0) { bombT = K.rand(2.5, 5); K.floatText(K.L('Фух!', 'Phew!'), CX, CY - 200, C.white); } }
+    else if (bombT <= 0) { warn += dt; if (warn > 0.7) { warn = 0; bomb = 1.1; K.sfx('ui_error'); } }
+    goldT -= dt;
+    if (!gold && goldT <= 0) gold = { x: -40, y: K.rand(200, 320), vx: 260 };
+    if (gold) { gold.x += gold.vx * dt; if (gold.x > W + 50) { gold = null; goldT = K.rand(4, 7); } }
+    for (const t of inp.taps) {
+      if (gold && Math.hypot(t.x - gold.x, t.y - gold.y) < 50) {
+        K.score += 25; K.sfx('powerup'); K.floatText('+25', gold.x, gold.y - 40, C.yellow); K.burst(gold.x, gold.y, C.yellow, 20); gold = null; goldT = K.rand(4, 7); continue;
+      }
+      if (!inChest(t)) continue;
+      if (bomb > 0) { K.burst(CX, CY - 120, C.red, 40, 500); K.sfx('bonk'); K.shake(16); combo = 1; if (--lives <= 0) { K.over(); return; } bomb = 0; bombT = K.rand(2.5, 4); K.floatText(K.L('Осталась 1 жизнь', '1 life left'), CX, CY - 230, C.white, 34); break; }
+      K.score += combo; K.sfx('coin', { rate: 0.9 + combo * 0.1 }); squash = 1;
+      if (comboT > 0) combo = Math.min(5, combo + 0.25); comboT = 0.45;
+      combo = Math.round(combo * 4) / 4; K.score = Math.floor(K.score);
+      for (let i = 0; i < 2; i++) coins.push({ x: CX + K.rand(-60, 60), y: CY - 60, vx: K.rand(-260, 260), vy: K.rand(-720, -480), a: 0 });
+    }
+    for (const c of coins) { c.vy += 1500 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.a += dt * 10; }
+    coins = coins.filter((c) => c.y < H + 40);
+  },
+  ai(inp, dt) {
+    aiT -= dt; if (aiT > 0) return;
+    if (gold && gold.x > 60 && gold.x < W - 60) { inp.taps.push({ x: gold.x + 20, y: gold.y }); aiT = 0.2; return; }
+    if (bomb > 0) return;
+    if (bombT < 0.12 || warn > 0) return;
+    inp.taps.push({ x: CX + K.rand(-60, 60), y: CY + K.rand(-40, 40) }); aiT = K.rand(0.08, 0.14);
+  },
+  revive() { lives = 1; warn = 0; bomb = 0; bombT = 4; },
+  draw() {
+    // пол со студами
+    { const v = K.view(); for (let i = Math.floor(v.x / 60), x; (x = i * 60) < v.x + v.w; i++) K.block(x, 720, 60, 240, i % 2 ? '#8E4A35' : '#9C543D'); }
+    const wob = warn > 0 ? Math.sin(K.t * 55) * 9 : 0, sy = 1 - squash * 0.12, sx = 1 + squash * 0.1;
+    g.save(); g.translate(CX + wob, CY + CHh / 2); g.scale(sx, sy);
+    K.block(-CW / 2, -CHh, CW, CHh, '#C9783E', false, 14);
+    K.block(-CW / 2 - 8, -CHh - 20 - squash * 30, CW + 16, 70, '#E08A47', false, 16);
+    g.fillStyle = C.yellow; g.fillRect(-CW / 2, -CHh + 40, CW, 18); g.fillRect(-14, -CHh - 20 - squash * 30, 28, CHh + 20);
+    K.block(-24, -CHh + 30, 48, 44, C.yellow, false, 8);
+    g.restore();
+    if (bomb > 0) {
+      const by = CY - CHh / 2 - 80, s = 1 + Math.sin(K.t * 30) * 0.08;
+      g.fillStyle = C.dark; g.beginPath(); g.arc(CX, by, 46 * s, 0, 7); g.fill();
+      g.fillStyle = C.red; g.beginPath(); g.arc(CX + 26, by - 40, 10 + Math.random() * 6, 0, 7); g.fill();
+      K.text('!', CX, by + 2, 48, C.red);
+    }
+    for (const c of coins) {
+      g.save(); g.translate(c.x, c.y); g.scale(Math.cos(c.a), 1);
+      g.fillStyle = '#D9A400'; g.beginPath(); g.arc(0, 2, 18, 0, 7); g.fill();
+      g.fillStyle = C.yellow; g.beginPath(); g.arc(0, 0, 18, 0, 7); g.fill();
+      g.restore();
+    }
+    if (gold) {
+      g.fillStyle = '#FFF3A0'; g.beginPath(); g.arc(gold.x, gold.y, 40, 0, 7); g.fill();
+      g.fillStyle = C.yellow; g.beginPath(); g.arc(gold.x, gold.y, 32, 0, 7); g.fill();
+      K.text('$', gold.x, gold.y + 2, 36, C.orange);
+    }
+    for (let i = 0; i < lives; i++) K.icon('heart', CX + (i - (lives - 1) / 2) * 42, 138, 36);
+    if (K.runT > 40 && K.state === 'play') K.over({ win: true, title: { ru: 'Сундук пуст!', en: 'Chest is empty!' } });
+    if (K.state === 'play' && combo > 1) K.text('x' + combo, W - 70, 80, 36, C.yellow);
+  },
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Лопни-ка!</title>
+</head>
+<body>
+<script src="../kit.js"></script>
+<script>
+'use strict';
+const K = Kit, { W, H, C } = K, g = K.g;
+let balls, timeLeft, spawnT, aiT, golds = 0, combo = 0, comboT = 0;
+function spawn() {
+  const gold = golds < 3 && Math.random() < 0.08, bomb = !gold && K.runT > 6 && Math.random() < 0.13;
+  balls.push({ x: K.rand(60, W - 60), y: H + 70, r: gold ? 36 : K.rand(38, 54), vy: -K.rand(170, 260) - Math.min(200, K.score * 3), bomb, col: bomb ? '#2B3150' : gold ? C.yellow : K.pick([C.red, C.blue, C.purple, C.green, C.orange]), gold, ph: K.rand(0, 6) });
+}
+function drawBall(b) {
+  const x = b.x + Math.sin(K.t * 2 + b.ph) * 10;
+  g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(x, b.y + b.r); g.quadraticCurveTo(x + 10, b.y + b.r + 30, x - 4, b.y + b.r + 60); g.stroke();
+  g.fillStyle = K.shade(b.col, -0.25); g.beginPath(); g.ellipse(x, b.y + 3, b.r, b.r * 1.15, 0, 0, 7); g.fill();
+  g.fillStyle = b.col; g.beginPath(); g.ellipse(x, b.y, b.r, b.r * 1.12, 0, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.ellipse(x - b.r * 0.35, b.y - b.r * 0.45, b.r * 0.22, b.r * 0.32, -0.5, 0, 7); g.fill();
+  if (b.gold) K.text('+3', x, b.y, 22, C.white);
+  if (b.bomb) { K.text('−3', x, b.y, 26, '#FF8A8A'); g.fillStyle = C.red; g.beginPath(); g.arc(x, b.y - b.r * 1.1, 6 + Math.sin(K.t * 14) * 3, 0, 7); g.fill(); }
+  b.dx = x;
+}
+K.run({
+  id: 'pop', title: { ru: 'Лопни-ка!', en: 'Pop It Fast' }, hint: { ru: 'Лопай шарики', en: 'Pop the balloons' }, gesture: 'tap', bg: ['#2F9BFF', '#A8E4FF'],
+  reset() { golds = combo = 0; comboT = 0; balls = []; timeLeft = 30; spawnT = 0; aiT = 0; for (let i = 0; i < 3; i++) { spawn(); balls[i].y = H - i * 120; } },
+  idle(dt) { for (const b of balls) { b.y += b.vy * dt * 0.4; if (b.y < -100) b.y = H + 80; } },
+  update(dt, inp) {
+    timeLeft -= dt; comboT -= dt; if (comboT <= 0) combo = 0;
+    spawnT -= dt;
+    if (spawnT <= 0) { spawn(); spawnT = Math.max(0.28, 0.75 - K.score * 0.01); }
+    for (const t of inp.taps) {
+      for (let i = balls.length - 1; i >= 0; i--) {
+        const b = balls[i];
+        if (Math.hypot(t.x - (b.dx || b.x), t.y - b.y) < b.r + 14) {
+          balls.splice(i, 1); if (b.bomb) { timeLeft -= 3; combo = 0; K.shake(12); K.sfx('bonk'); K.floatText(K.L('−3 с', '−3 s'), b.x, b.y - 40, '#FF8A8A'); K.burst(b.x, b.y, '#FF5A1F', 20, 420); break; }
+          combo++; comboT = 0.9; if (combo % 5 === 0) { K.score += 3; K.floatText(K.L('Серия! +3', 'Streak! +3'), 270, 300, C.white, 42); K.sfx('star'); } K.score++; K.sfx('pop', { rate: K.rand(0.9, 1.3) }); K.burst(b.dx || b.x, b.y, b.col, 16, 300);
+          if (b.gold) { golds++; timeLeft += 3; K.sfx('powerup'); K.floatText(K.L('+3 с', '+3 s'), b.x, b.y - 40, C.yellow); }
+          break;
+        }
+      }
+    }
+    for (const b of balls) b.y += b.vy * dt;
+    balls = balls.filter((b) => b.y > -b.r - 80);
+    if (timeLeft <= 0) { timeLeft = 0; K.over(); }
+  },
+  ai(inp, dt) {
+    aiT -= dt; if (aiT > 0) return;
+    const vis = balls.filter((b) => !b.bomb && b.y < H * 0.62 && b.y > 60).sort((a, b) => (b.gold - a.gold) || (a.y - b.y));
+    if (vis.length) { const b = vis[0]; inp.taps.push({ x: b.dx || b.x, y: b.y + b.vy * 0.03 }); aiT = K.rand(0.2, 0.34); }
+  },
+  revive() { timeLeft = 12; },
+  draw() {
+    for (const b of balls) drawBall(b);
+    if (K.state === 'play') {
+      g.fillStyle = 'rgba(0,0,0,0.25)'; K.rr(40, 130, W - 80, 22, 11); g.fill();
+      g.fillStyle = timeLeft < 6 ? C.red : C.yellow; K.rr(40, 130, (W - 80) * K.clamp(timeLeft / 30, 0, 1), 22, 11); g.fill();
+      K.text(Math.ceil(timeLeft) + K.L(' с', ' s'), W / 2, 180, 28);
+    }
+  },
+});
+</script>
+</body>
+</html>

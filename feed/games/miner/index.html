@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Deep Miner</title>
+</head>
+<body>
+<script src="../kit.js"></script>
+<script type="module">
+const K = window.Kit, { C } = K, g = K.g, W = 540, H = 960;
+// Шахтёр: ведёшь, куда копать; силы кончились — подъём с рудой; между спусками три прокачки; на дне сундук.
+const CS = 60, COLS = 9, DEPTH = 64, TOP = 300; // клетка, ширина, глубина дна, y травы на экране при камере 0
+const T = { energy: 26, energyLv: 7, bag: 14, bagLv: 9, pick: 1, pickLv: 0.55, digCd: 0.13, cost: (l) => Math.round(22 * Math.pow(1.72, l)) };
+const ORE = [
+  { id: 0, col: '#9C6B45', hp: 1, v: 0 }, { id: 1, col: '#7F8799', hp: 2.2, v: 0 },
+  { id: 2, col: '#D98B4A', gem: '#FF9F1C', hp: 1.4, v: 3, ru: 'Медь', en: 'Copper' }, { id: 3, col: '#9C6B45', gem: '#E9F0FF', hp: 2, v: 7, ru: 'Серебро', en: 'Silver' },
+  { id: 4, col: '#7F8799', gem: '#FFD60A', hp: 3, v: 14, ru: 'Золото', en: 'Gold' }, { id: 5, col: '#5B5F86', gem: '#4FE3FF', hp: 4.5, v: 30, ru: 'Алмаз', en: 'Diamond' }, { id: 6, col: '#5B5F86', hp: 4, v: 0 },
+];
+let up, grid, me, en, bag, val, cam, phase, dir, digT, money, deepest, trips, pend, hold, endT, swing, best, aiD;
+const maxEn = () => T.energy + up.e * T.energyLv, maxBag = () => T.bag + up.b * T.bagLv, pw = () => T.pick + up.p * T.pickLv;
+function gen() {
+  const a = []; for (let y = 0; y <= DEPTH + 1; y++) { const row = []; for (let x = 0; x < COLS; x++) {
+    const q = Math.random(); let k = y < 14 ? 0 : y < 34 ? (q < 0.55 ? 1 : 0) : (q < 0.7 ? 6 : 1); const o = Math.random();
+    if (y > 0) { if (y > 36 && o < 0.055 + (y - 36) * 0.002) k = 5; else if (y > 18 && o < 0.12) k = 4; else if (y > 6 && o < 0.2) k = 3; else if (o < 0.24 && y < 34) k = 2; }
+    const h = ORE[k].hp * (1 + y * 0.03); row.push({ k, hp: h, m: h, en: y > 3 && Math.random() < 0.02 ? 1 : 0 }); } a.push(row); } return a;
+}
+function save() { K.save({ up, money, best, trips, won: K.data.won || 0 }); }
+function dive() { grid = gen(); me = { x: 4, y: -1, px: 4, py: -1 }; en = maxEn(); bag = 0; val = 0; phase = 'dig'; dir = null; digT = 0; deepest = 0; swing = 0; pend = null; hold = null; }
+const cell = (x, y) => (y < 0 || y > DEPTH || !grid[Math.round(y)] || x < 0 || x >= COLS ? null : grid[Math.round(y)][Math.round(x)]);
+function lift() { if (phase !== 'dig') return; phase = 'lift'; endT = 0; K.sfx('whoosh'); }
+function tryDig(d) {
+  const [dx, dy] = { l: [-1, 0], r: [1, 0], u: [0, -1], d: [0, 1] }[d], nx = me.x + dx, ny = me.y + dy; if (nx < 0 || nx >= COLS || ny < -1) return;
+  const c = cell(nx, ny); swing = 1;
+  if (ny === DEPTH + 1) return;
+  if (!c || c.k < 0) { me.x = nx; me.y = ny; en -= 0.25; deepest = Math.max(deepest, ny + 1); return; }
+  c.hp -= pw(); en -= 1; c.sh = 1; const sx = nx * CS + 30, sy = TOP + ny * CS + 30 - cam; K.sfx('tap', { rate: 0.7 + Math.random() * 0.2, vol: 0.7 }); K.burst(sx, sy, ORE[c.k].gem || ORE[c.k].col, 5, 180);
+  if (c.hp > 0) return;
+  const o = ORE[c.k];
+  if (o.v) { if (bag < maxBag()) { bag++; val += o.v; K.sfx('pickup', { rate: 0.9 + c.k * 0.06 }); K.floatText('+' + o.v, sx, sy, o.gem, 34); } else { K.floatText(K.L('Рюкзак полон', 'Bag is full'), sx, sy, '#FF8A8A', 26); K.sfx('ui_error'); } }
+  if (c.en) { en = Math.min(maxEn(), en + 8); K.floatText('+8', sx + 20, sy - 26, C.green, 32); K.sfx('powerup'); }
+  c.k = -1; me.x = nx; me.y = ny; deepest = Math.max(deepest, ny + 1);
+  if (ny === DEPTH - 1 || deepest >= DEPTH) { phase = 'chest'; endT = 0; val += 300; K.sfx('chest'); K.confetti(); }
+}
+function sell() { money += val; best = Math.max(best, deepest); trips++; K.score = Math.max(K.score, best); save(); if (val) { K.sfx('coin'); K.floatText('+' + val, 270, 300, C.yellow, 50); } phase = 'shop'; endT = 0; val = 0; }
+K.run({
+  id: 'miner', gesture: 'drag', waitTap: true, noHud: true, bg: ['#7CC8FF', '#CDEBFF'],
+  title: { ru: 'Шахтёр', en: 'Deep Miner' }, hint: { ru: 'Веди, куда копать', en: 'Drag to dig' },
+  reset() { up = Object.assign({ p: 0, e: 0, b: 0 }, K.data.up); money = K.data.money || 0; best = K.data.best || 0; trips = K.data.trips || 0; cam = 0; dive(); K.score = best; endT = 0; aiD = 0; },
+  cheat() { deepest = me.y = DEPTH - 2; me.py = me.y; me.x = 4; en = 30; },
+  ai(inp, dt) {
+    if (phase === 'shop') { const k = ['p', 'e', 'b'].filter((q) => money >= T.cost(up[q]))[0]; aiD += dt; if (aiD > 0.5) { aiD = 0; K.pressed = k ? 'up' + k : 'go'; } return; }
+    let b = 'd', bv = 0; for (const [d, dx, dy] of [['l', -1, 0], ['r', 1, 0], ['d', 0, 1]]) { const c = cell(me.x + dx, me.y + dy); if (c && c.k > 1 && ORE[c.k].v > bv && bag < maxBag()) { bv = ORE[c.k].v; b = d; } } inp.ai = b;
+  },
+  idle() { cam += (0 - cam) * 0.1; },
+  update(dt, inp) {
+    endT += dt; swing = Math.max(0, swing - dt * 7); me.px += (me.x - me.px) * Math.min(1, dt * 16); me.py += (me.y - me.py) * Math.min(1, dt * 16);
+    if (phase === 'dig') {
+      if (inp.down) { if (!hold) hold = { x: inp.x, y: inp.y }; const dx = inp.x - hold.x, dy = inp.y - hold.y; if (Math.hypot(dx, dy) > 26) { dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : dy > 0 ? 'd' : 'u'; const l = Math.hypot(dx, dy); if (l > 70) { hold.x = inp.x - dx / l * 70; hold.y = inp.y - dy / l * 70; } } } else { hold = null; dir = inp.left ? 'l' : inp.right ? 'r' : inp.dn ? 'd' : inp.up ? 'u' : inp.swipe || null; }
+      if (inp.ai) { dir = inp.ai; inp.ai = null; }
+      digT -= dt; if (dir && digT <= 0) { digT = T.digCd; tryDig(dir); }
+      if (K.pressed === 'lift') lift();
+      if (en <= 0 && phase === 'dig') { en = 0; K.floatText(K.L('Силы кончились!', 'Out of energy!'), 270, 420, C.white, 38); lift(); }
+      if (deepest > best) best = deepest; K.score = best;
+    } else if (phase === 'lift') { me.y = Math.max(-1, me.y - dt * Math.max(26, deepest * 1.6)); me.py = me.y; if (me.y <= -1 && endT > 0.5) { me.x = 4; sell(); } }
+    else if (phase === 'chest') { if (endT > 1.6) { money += val; best = DEPTH; K.score = best; K.data.won = (K.data.won || 0) + 1; up = { p: Math.floor(up.p / 2), e: Math.floor(up.e / 2), b: Math.floor(up.b / 2) }; money = 60; save(); K.over({ win: true, next: true, title: { ru: 'Сундук найден!', en: 'Chest found!' } }); } }
+    else if (phase === 'shop') {
+      for (const k of ['p', 'e', 'b']) if (K.pressed === 'up' + k) { const c = T.cost(up[k]); if (money >= c) { money -= c; up[k]++; K.sfx('ui_buy'); K.burst(270, 480, C.yellow, 18); save(); } else K.sfx('ui_error'); }
+      if (K.pressed === 'go') { K.sfx('ui_click'); dive(); }
+      if (K.pressed === 'end') { K.over({ win: best >= 10, title: { ru: 'Глубина ' + best + ' м', en: 'Depth ' + best + ' m' } }); }
+    }
+    cam += (Math.max(-60, (me.py - 2.4) * CS) - cam) * Math.min(1, dt * 9);
+  },
+  draw() {
+    const v = K.view(), y0 = TOP - cam;
+    // небо, трава, домик лифта
+    g.fillStyle = '#6BE33B'; g.fillRect(v.x, y0 - 14, v.w, 20); g.fillStyle = '#4A3325'; g.fillRect(v.x, y0 + 4, v.w, 6000);
+    K.block(370, y0 - 124, 130, 112, '#FF9F1C', false, 8); K.block(356, y0 - 152, 158, 36, '#E8434F', false, 8); g.fillStyle = '#1D2440'; g.fillRect(412, y0 - 74, 46, 60);
+    const a = Math.max(0, Math.floor((cam - TOP) / CS) - 1), b = Math.min(DEPTH, a + 18);
+    for (let y = a; y <= b; y++) for (let x = 0; x < COLS; x++) {
+      const c = grid[y][x], px = x * CS, py = y0 + y * CS; if (c.k < 0) { g.fillStyle = y > 34 ? '#23233F' : '#33241B'; g.fillRect(px, py, CS, CS); continue; } if (y >= DEPTH) { K.block(px, py, CS, CS, '#3A3D5C', true, 2); continue; }
+      const o = ORE[c.k], j = c.sh > 0 ? K.rand(-3, 3) : 0; if (c.sh) c.sh = Math.max(0, c.sh - 0.12); K.block(px + j, py, CS, CS + 1, K.shade(o.col, ((x * 7 + y * 13) % 5 - 2) * 0.03), false, 3);
+      if (o.gem) { g.fillStyle = K.shade(o.gem, -0.3); for (const [u, w, s] of [[16, 20, 17], [36, 14, 13], [30, 38, 18]]) { g.save(); g.translate(px + u + j, py + w); g.rotate(0.785); g.fillStyle = K.shade(o.gem, -0.3); g.fillRect(-s / 2, -s / 2 + 2, s, s); g.fillStyle = o.gem; g.fillRect(-s / 2, -s / 2, s, s - 3); g.fillStyle = '#ffffffaa'; g.fillRect(-s / 2 + 2, -s / 2 + 2, s / 3, s / 3); g.restore(); } }
+      if (c.en) K.icon('power', px + 30, py + 30, 34);
+      if (c.hp < c.m) { g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 3; g.beginPath(); g.moveTo(px + 12, py + 10); g.lineTo(px + 28, py + 28); g.lineTo(px + 20, py + 44); if (c.hp < c.m * 0.5) { g.moveTo(px + 28, py + 28); g.lineTo(px + 50, py + 38); } g.stroke(); }
+    }
+    K.icon('chest', 270, y0 + (DEPTH - 0.5) * CS, 100);
+    if (v.x < 0) { g.fillStyle = '#2B1D14'; g.fillRect(v.x, y0 + 4, -v.x, 6000); g.fillRect(W, y0 + 4, v.w, 6000); }
+    // шахтёр
+    const mx = me.px * CS + 30, my = y0 + me.py * CS + 30; if (phase === 'lift') { g.strokeStyle = '#D8DDF0'; g.lineWidth = 5; g.beginPath(); g.moveTo(mx, my); g.lineTo(mx, y0 - 60); g.stroke(); }
+    K.block(mx - 15, my + 2, 30, 26, K.skin.shirt, false, 5); K.block(mx - 17, my - 24, 34, 30, K.skin.head, false, 6); g.fillStyle = C.dark; g.fillRect(mx - 9, my - 13, 5, 8); g.fillRect(mx + 5, my - 13, 5, 8); K.block(mx - 20, my - 32, 40, 14, '#FFD60A', false, 5); g.fillStyle = '#fff'; g.beginPath(); g.arc(mx, my - 26, 5, 0, 7); g.fill();
+    g.save(); g.translate(mx + 14, my + 10); g.rotate((dir === 'l' ? -1.9 : dir === 'd' ? 1.5 : 0) + swing * 0.9 - 0.4); g.fillStyle = '#8E5A3C'; g.fillRect(-3, -30, 6, 34); g.fillStyle = '#D8DDF0'; K.rr(-18, -36, 36, 9, 4); g.fill(); g.restore();
+    if (phase === 'dig' || phase === 'lift') {
+      K.bar(en / maxEn(), 74, en / maxEn() < 0.25 ? C.red : C.green); K.icon('power', 118, 82, 40); K.text(Math.max(0, Math.ceil(me.py) + 1) + K.L(' м', ' m'), 270, 122, 34); K.icon('coin', 214, 160, 30); K.text(val, 236, 160, 28, C.yellow, 'left'); K.text(bag + '/' + maxBag(), 330, 160, 26, bag >= maxBag() ? '#FF8A8A' : C.white);
+      if (K.state === 'play' && phase === 'dig' && deepest > 0) K.btn(375, 850, 145, 76, C.blue, K.L('Наверх', 'Go up'), { id: 'lift', size: 25 });
+    }
+    if (phase === 'shop' && K.state === 'play') {
+      K.dim(0.45); K.block(40, 190, 460, 610, '#2A2F55', false, 26); K.text(K.L('Лагерь', 'Camp'), 270, 236, 40); K.icon('coin', 210, 288, 40); K.text(money, 238, 290, 38, C.yellow, 'left');
+      [['p', K.L('Кирка', 'Pickaxe'), K.L('копает быстрее', 'digs faster'), '#FF9F1C'], ['e', K.L('Силы', 'Energy'), K.L('дольше спуск', 'longer dives'), '#2ED573'], ['b', K.L('Рюкзак', 'Backpack'), K.L('больше руды', 'more ore'), '#8E5BFF']].forEach(([k, n, d, col], i) => {
+        const y = 326 + i * 108, c = T.cost(up[k]); K.block(60, y, 420, 96, '#1F2446', false, 16); K.block(74, y + 14, 62, 62, col, true, 10); K.text(up[k] + 1, 105, y + 46, 30); K.text(n, 152, y + 32, 27, C.white, 'left', C.dark, 170); K.text(d, 152, y + 64, 19, '#B9C2F0', 'left', null, 170); K.btn(334, y + 16, 132, 62, money >= c ? '#2ED573' : '#5A6080', String(c), { id: 'up' + k, icon: 'coin', size: 25 });
+      });
+      K.btn(60, 662, 130, 80, C.blue, K.L('Хватит', 'Finish'), { id: 'end', size: 24 }); K.btn(204, 662, 276, 80, C.green, K.L('Вниз!', 'Dive!'), { id: 'go', size: 36 }); K.text(K.L('Рекорд ', 'Best ') + best + K.L(' м из ', ' m of ') + DEPTH, 270, 772, 22, '#B9C2F0', 'center', null);
+    }
+    if (phase === 'chest') K.text(K.L('Сундук!', 'Treasure!'), 270, 330, 60, C.yellow);
+  },
+});
+</script>
+</body>
+</html>

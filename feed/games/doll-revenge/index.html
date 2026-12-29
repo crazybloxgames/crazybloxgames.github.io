@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Doll</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app.css">
+<style>
+.pause { display: none !important; } /* пауза — ленточная, на том же месте */
+.capture .top { display: none; } /* в ролике шкала налезала бы на кнопки карточки */
+#ui .lvl { top: calc(var(--sat) + 70px); } /* выше стоит «домой» ленты */
+@media (max-aspect-ratio: 1/1) { #ui .scr:has(.shop) { padding-top: calc(var(--sat) + 66px); } #ui .shop { max-height: 100%; } } /* заголовок и монеты магазина — под кнопками ленты */
+.capture .goal, .capture .lvl { display: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui"></div>
+<div id="load"><i></i></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

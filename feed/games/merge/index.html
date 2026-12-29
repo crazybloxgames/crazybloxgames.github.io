@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Planet Merge</title>
+</head>
+<body>
+<script src="../kit.js"></script>
+<script type="module">
+// Слияние: бросаешь планеты в коробку, две одинаковые сливаются в следующую. Конец — когда гора держится выше линии.
+const K = window.Kit, { W, H, C, L } = K, g = K.g;
+const X0 = 34, X1 = W - 34, Y1 = 884, LINE = 292, DROP = 232;
+const RR = [21, 29, 38, 48, 60, 73, 87, 102, 118, 136];
+const COL = ['#B8C0E0', '#FF8A5C', '#FFD60A', '#2ED573', '#4FC3FF', '#FF6FB5', '#8E5BFF', '#FF9F1C', '#2F6BFF', '#FF3B3B'];
+const BAND = ['#8F98BF', '#D9582B', '#FFF1A6', '#1A9E50', '#DFF6FF', '#FFC7E3', '#5B32C9', '#FFE0A8', '#8FD9FF', '#FFD60A'];
+let ps, cur, nxt, x, cool, danger, combo, comboT, top, aiX, aiT, rings;
+const rnd = () => K.irand(0, Math.min(4, 1 + Math.floor(K.score / 90) + 1));
+function ball(q, xx, yy, r, a = 0, face = 0) {
+  g.save(); g.translate(xx, yy); g.rotate(a);
+  g.fillStyle = K.shade(COL[q], -0.3); g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
+  g.beginPath(); g.arc(0, 0, r - 3, 0, 7); g.fillStyle = COL[q]; g.fill(); g.save(); g.clip(); g.fillStyle = BAND[q];
+  if (q === 0) { for (const [u, v, s] of [[-0.4, -0.45, 0.2], [0.5, 0.1, 0.25], [-0.3, 0.6, 0.18]]) { g.beginPath(); g.arc(u * r, v * r, s * r, 0, 7); g.fill(); } } else if (q === 3 || q === 8) { for (const [u, v, s] of [[-0.6, -0.5, 0.42], [0.65, -0.2, 0.32], [-0.1, 0.85, 0.4]]) { g.beginPath(); g.ellipse(u * r, v * r, s * r * 1.3, s * r, 0.4, 0, 7); g.fill(); } } else { g.globalAlpha = 0.75; g.fillRect(-r, -r * 0.72, r * 2, r * 0.2); g.fillRect(-r, r * 0.52, r * 2, r * 0.26); g.globalAlpha = 1; }
+  g.fillStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.ellipse(-r * 0.4, -r * 0.55, r * 0.34, r * 0.18, -0.6, 0, 7); g.fill(); g.restore();
+  if (q === 7) { g.strokeStyle = '#FFE0A8'; g.lineWidth = r * 0.14; g.beginPath(); g.ellipse(0, 0, r * 1.02, r * 0.3, -0.35, 0.2, 2.95); g.stroke(); }
+  const e = Math.max(2.4, r * 0.1); g.fillStyle = '#1D2440'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * r * 0.3, -r * 0.02, e, face ? e * 0.3 : e * 1.35, 0, 0, 7); g.fill(); } g.strokeStyle = '#1D2440'; g.lineWidth = Math.max(2, r * 0.07); g.lineCap = 'round'; g.beginPath(); g.arc(0, r * 0.1, r * 0.2, 0.3, Math.PI - 0.3); g.stroke(); g.restore();
+}
+function drop() { if (cool > 0) return; ps.push({ q: cur, x, y: DROP, px: x, py: DROP, a: 0, va: 0, r: RR[cur], t: 0, s: 1 }); cur = nxt; nxt = rnd(); cool = 0.48; K.sfx('whoosh', { vol: 0.5, rate: 1.3 }); }
+K.run({
+  id: 'merge', title: { ru: 'Слияние планет', en: 'Planet Merge' }, hint: { ru: 'Веди и отпусти: соединяй одинаковые', en: 'Drag and release to match pairs' }, gesture: 'drag', bg: ['#1B1650', '#4B2C8F'],
+  reset() { ps = []; cur = 0; nxt = 1; x = W / 2; cool = 0; danger = 0; combo = 0; comboT = 0; top = 0; aiX = W / 2; aiT = 0; rings = []; },
+  revive() { ps = ps.filter((p) => p.y > H * 0.56); danger = 0; cool = 0.4; },
+  update(dt, inp) {
+    cool -= dt; comboT -= dt; if (comboT <= 0) combo = 0; const r0 = RR[cur];
+    if (inp.down || inp.released) x = inp.x; x += ((inp.right ? 1 : 0) - (inp.left ? 1 : 0)) * 430 * dt; if (K.AUTO) x += K.clamp(aiX - x, -900 * dt, 900 * dt);
+    x = K.clamp(x, X0 + r0 + 2, X1 - r0 - 2);
+    if (inp.released && inp.released.y > 0) drop(); if (inp.taps.some((t) => t.key) || (inp.swipe === 'd' && !inp.down)) drop();
+    // Верле, 5 подшагов
+    const n = 5, h = dt / n;
+    for (let s = 0; s < n; s++) {
+      for (const p of ps) { const vx = (p.x - p.px) * 0.996, vy = (p.y - p.py) * 0.996; p.px = p.x; p.py = p.y; p.x += vx; p.y += Math.min(vy, 9) + 1700 * h * h; }
+      for (let it = 0; it < 3; it++) {
+        for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
+          const a = ps[i], b = ps[j], dx = b.x - a.x, dy = b.y - a.y, m = a.r + b.r, d2 = dx * dx + dy * dy; if (d2 >= m * m || a.dead || b.dead) continue; const d = Math.sqrt(d2) || 0.01;
+          if (a.q === b.q && a.q < 9 && a.t > 0.05 && b.t > 0.05) { a.dead = b.dead = 1; const q = a.q + 1, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; ps.push({ q, x: mx, y: my, px: mx, py: my + 0.6, a: 0, va: 0, r: RR[q] * 0.7, t: 0, s: 0.7 }); combo++; comboT = 1.1; const pts = (q + 1) * (q + 2) / 2 * Math.min(5, combo); K.score += pts; K.sfx(q > 5 ? 'gate_mult' : 'pickup', { rate: Math.min(1.8, 0.8 + combo * 0.12) }); K.floatText('+' + pts, mx, my, C.yellow, 28 + q * 3); K.burst(mx, my, COL[q], 8 + q * 2, 220 + q * 25); rings.push({ x: mx, y: my, r: RR[q], t: 0, c: COL[q] }); if (q > 4) K.shake(q * 1.5); if (q > top) { top = q; if (q > 5) K.confetti(); } continue; }
+          const k = (m - d) / d, wa = b.r * b.r / (a.r * a.r + b.r * b.r); a.x -= dx * k * wa; a.y -= dy * k * wa; b.x += dx * k * (1 - wa); b.y += dy * k * (1 - wa);
+        }
+        for (const p of ps) { if (p.x < X0 + p.r) p.x = X0 + p.r; if (p.x > X1 - p.r) p.x = X1 - p.r; if (p.y > Y1 - p.r) { p.y = Y1 - p.r; p.px += (p.x - p.px) * 0.05; } }
+      }
+      if (ps.some((p) => p.dead)) ps = ps.filter((p) => !p.dead);
+    }
+    let over = false; for (const p of ps) { p.t += dt; const sp = Math.hypot(p.x - p.px, p.y - p.py); p.a += (p.x - p.px) * n / p.r * 0.9; if (p.r < RR[p.q]) p.r = Math.min(RR[p.q], p.r + RR[p.q] * dt * 2.4); if (p.t > 1.2 && p.y - p.r < LINE && sp < 1.2) over = true; }
+    danger = over ? danger + dt : Math.max(0, danger - dt * 2); if (danger > 2) { K.shake(16); K.over(); }
+    for (const r of rings) r.t += dt * 2.5; rings = rings.filter((r) => r.t < 1);
+  },
+  ai(inp, dt) { aiT -= dt; if (aiT > 0 || cool > 0) return; if (aiT < -5) { aiT = 0; } if (!this.pl) { let best = -1e9; for (let i = 0; i <= 24; i++) { const xx = X0 + RR[cur] + (X1 - X0 - 2 * RR[cur]) * i / 24; let y = Y1 - RR[cur], hit = null; for (const p of ps) { const m = p.r + RR[cur], dx = Math.abs(p.x - xx); if (dx < m) { const yy = p.y - Math.sqrt(m * m - dx * dx); if (yy < y) { y = yy; hit = p; } } } const v = y * 0.5 + (hit && hit.q === cur ? 400 : 0) - (hit && Math.abs(hit.q - cur) > 2 ? 40 : 0); if (v > best) { best = v; aiX = xx; } } this.pl = 1; } else if (Math.abs(x - aiX) < 5) { drop(); this.pl = 0; aiT = 0.55; } },
+  draw() {
+    for (let i = 0; i < 46; i++) { g.fillStyle = `rgba(255,255,255,${0.25 + 0.3 * Math.abs(Math.sin(K.t + i))})`; g.fillRect((i * 137.5) % W, (i * 211.3) % 880, 3, 3); }
+    g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(X0, LINE, X1 - X0, Y1 - LINE); K.block(0, Y1, W, 90, '#5B5FB8'); K.block(X0 - 18, LINE - 10, 18, Y1 - LINE + 20, '#7C82E0', false); K.block(X1, LINE - 10, 18, Y1 - LINE + 20, '#7C82E0', false);
+    g.setLineDash([16, 12]); g.lineWidth = 4; g.strokeStyle = danger > 0.3 ? (Math.sin(K.t * 16) > 0 ? '#FF3B3B' : '#FFB3A8') : 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(X0, LINE); g.lineTo(X1, LINE); g.stroke(); g.setLineDash([]);
+    if (K.state !== 'over') { g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 3; g.setLineDash([8, 12]); g.beginPath(); g.moveTo(x, DROP); g.lineTo(x, Y1); g.stroke(); g.setLineDash([]); if (cool < 0.3) ball(cur, x, DROP, RR[cur] * K.clamp(1 - cool * 3, 0.1, 1)); }
+    for (const p of ps) ball(p.q, p.x, p.y, p.r, K.clamp(p.a % 6.283, -7, 7), Math.sin(K.t * 1.3 + p.x) > 0.985);
+    for (const r of rings) { g.globalAlpha = 1 - r.t; g.strokeStyle = r.c; g.lineWidth = 8 * (1 - r.t); g.beginPath(); g.arc(r.x, r.y, r.r * (1 + r.t * 0.8), 0, 7); g.stroke(); g.globalAlpha = 1; }
+    g.fillStyle = 'rgba(20,24,50,.5)'; K.rr(W - 112, 128, 84, 76, 16); g.fill(); ball(nxt, W - 70, 166, Math.min(28, RR[nxt]));
+    for (let i = 0; i < 10; i++) { g.globalAlpha = i <= Math.max(top, 1) ? 1 : 0.28; ball(i, 50 + i * 49, 925, 11 + i * 1.1); } g.globalAlpha = 1;
+  },
+});
+</script>
+</body>
+</html>

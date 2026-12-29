@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Камнепад</title>
+</head>
+<body>
+<script src="../kit.js"></script>
+<script>
+'use strict';
+const K = Kit, { W, H, C } = K, g = K.g;
+const PY = 820, PS = 56, SPD = 640;
+let gold, goldT, p, rocks, spawnT, tAlive, aiTarget, aiT;
+K.run({
+  id: 'dodge', title: { ru: 'Камнепад', en: 'Rockfall' }, hint: { ru: 'Води пальцем или ← →', en: 'Drag or use ← →' }, gesture: 'drag', bg: ['#4A3B8F', '#9C7BFF'],
+  reset() { p = { x: W / 2 }; gold = null; goldT = 2; rocks = []; spawnT = 0.5; tAlive = 0; aiTarget = W / 2; aiT = 0; },
+  idle() { p.x = W / 2 + Math.sin(K.t * 2) * 120; },
+  update(dt, inp) {
+    tAlive += dt;
+    let tx = null;
+    if (inp.down) tx = inp.x;
+    if (K.AUTO) tx = aiTarget;
+    if (tx != null) p.x += K.clamp(tx - p.x, -SPD * dt, SPD * dt);
+    else p.x += ((inp.right ? 1 : 0) - (inp.left ? 1 : 0)) * SPD * dt;
+    p.x = K.clamp(p.x, PS / 2, W - PS / 2);
+    spawnT -= dt;
+    if (spawnT <= 0) {
+      const s = K.pick([44, 60, 80]);
+      rocks.push({ x: K.rand(0, W - s), y: -s, s, vy: K.rand(300, 420) + tAlive * 12, col: K.pick([C.red, C.orange, C.brick, C.blue]), a: 0, va: K.rand(-3, 3) });
+      spawnT = Math.max(0.18, 0.6 - tAlive * 0.012);
+    }
+    goldT -= dt; if (!gold && goldT <= 0) { const r = rocks.length ? K.pick(rocks) : null; gold = { x: K.clamp(r ? r.x + r.s / 2 : K.rand(40, W - 40), 40, W - 40), t: 4 }; }
+    if (gold) { gold.t -= dt; if (Math.abs(gold.x - p.x) < 46) { K.score += 3; K.sfx('pickup'); K.floatText('+3', gold.x, PY - 30); K.burst(gold.x, PY + 20, C.yellow, 10, 220); gold = null; goldT = K.rand(1.5, 3); } else if (gold.t <= 0) { gold = null; goldT = 1; } }
+    for (const r of rocks) {
+      r.y += r.vy * dt; r.a += r.va * dt;
+      if (!r.passed && r.y > PY + PS) { r.passed = true; K.score++; K.sfx('tap', { vol: 0.35 }); }
+      if (r.y + r.s > PY + 6 && r.y < PY + PS - 6 && r.x + r.s > p.x - PS / 2 + 6 && r.x < p.x + PS / 2 - 6) { K.burst(p.x, PY + PS / 2, C.yellow, 24); K.sfx('bonk'); K.over(); return; }
+    }
+    rocks = rocks.filter((r) => r.y < H + 100);
+  },
+  ai(inp, dt) {
+    aiT -= dt;
+    // оцениваем опасность в 21 точке: сама точка и путь до неё
+    let best = p.x, bestV = -1e9;
+    for (let i = 0; i <= 20; i++) {
+      const x = PS / 2 + (W - PS) * i / 20;
+      const lo = Math.min(x, p.x) - PS / 2 - 10, hi = Math.max(x, p.x) + PS / 2 + 10;
+      const travel = Math.abs(x - p.x) / SPD;
+      let danger = 0;
+      for (const r of rocks) {
+        const tArr = (PY - (r.y + r.s)) / r.vy, tLeave = (PY + PS - r.y) / r.vy;
+        if (tLeave < 0) continue;
+        if (x + PS / 2 + 12 > r.x && x - PS / 2 - 12 < r.x + r.s && tArr < 1.4) danger += (1.6 - Math.max(0, tArr)) * 100;
+        else if (hi > r.x && lo < r.x + r.s && tArr < travel + 0.12) danger += 90;
+      }
+      const v = -danger - Math.abs(x - p.x) * 0.04 - Math.abs(x - W / 2) * 0.02;
+      if (v > bestV) { bestV = v; best = x; }
+    }
+    if (aiT <= 0 || Math.abs(best - aiTarget) > 120) { aiTarget = best; aiT = 0.15; }
+  },
+  revive() { rocks = []; spawnT = 0.8; tAlive = Math.max(0, tAlive - 10); },
+  draw() {
+    // фон-колонны
+    { const v = K.view(); for (let i = Math.floor(v.x / 96); i * 96 - 10 < v.x + v.w; i++) K.block(i * 96 - 10, 300 + ((i % 3 + 3) % 3) * 60, 80, 600, i % 2 ? '#5A48A8' : '#6652B8', false); }
+    { const v = K.view(); for (let i = Math.floor(v.x / 60), x; (x = i * 60) < v.x + v.w; i++) K.block(x, PY + PS, 60, H - PY - PS, i % 2 ? C.base : '#5FD030'); }
+    for (const r of rocks) { const k = K.clamp(1 - (PY - r.y) / 800, 0, 1); if (r.y < PY) { g.fillStyle = `rgba(10,14,40,${0.12 + k * 0.4})`; g.beginPath(); g.ellipse(r.x + r.s / 2, PY + PS + 7, r.s * (0.3 + k * 0.4), 9, 0, 0, 7); g.fill(); } }
+    if (gold && (gold.t > 1 || Math.sin(K.t * 20) > 0)) K.icon('coin', gold.x, PY + 26 + Math.sin(K.t * 6) * 4, 46);
+    for (const r of rocks) {
+      g.save(); g.translate(r.x + r.s / 2, r.y + r.s / 2); g.rotate(r.a);
+      K.block(-r.s / 2, -r.s / 2, r.s, r.s, r.col);
+      g.restore();
+    }
+    K.block(p.x - PS / 2, PY, PS, PS, K.skin.shirt, false, 10);
+    g.fillStyle = '#fff'; g.fillRect(p.x - 16, PY + 12, 12, 14); g.fillRect(p.x + 4, PY + 12, 12, 14);
+    g.fillStyle = C.dark; g.fillRect(p.x - 12, PY + 8, 6, 8); g.fillRect(p.x + 8, PY + 8, 6, 8);
+  },
+});
+</script>
+</body>
+</html>

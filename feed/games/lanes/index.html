@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Three Lanes</title>
+</head>
+<body>
+<script src="../kit.js"></script>
+<script type="module">
+// Раннер на три дорожки: свайпы, прыжок, подкат, фургоны с пандусом, магнит и щит. Бесконечный, скорость растёт.
+import { THREE, K, createWorld, box, put, human, inst, unit, coinGeo, coinMat, tree } from '../lib/kit3d.js';
+const { W, H, C, L } = K, LW = 2.4, G = 34, JV = 12.4;
+const w = createWorld({ sky: '#8fd9ff', near: 45, far: 92, hfov: 46 }), { cam, root } = w;
+const THEMES = [['#8fd9ff', '#6BE33B', ['#FF9F1C', '#FF3B3B', '#2F9BFF', '#FFD60A']], ['#ffc48a', '#E8B45A', ['#B5654A', '#FF9F1C', '#E08A47', '#8E5BFF']], ['#b9a6ff', '#7A6BE0', ['#8E5BFF', '#FF6FB5', '#2F9BFF', '#5B32C9']], ['#cfeeff', '#F2F8FF', ['#2ED573', '#7CC8FF', '#FF3B3B', '#ffffff']]];
+const road = inst(root, unit, 40, { receive: true, cast: false }), side = inst(root, unit, 60, { receive: true, cast: false }), bld = inst(root, unit, 60), low = inst(root, unit, 160), coins = inst(root, coinGeo, 90, { mat: coinMat() });
+const obs = new THREE.Group(); root.add(obs);
+let hero, p, items, cs, nextZ, speed, dist, got, lane, vy, slide, mag, shield, bub, theme, seen;
+const vans = [], hx = (l) => (l - 1) * LW;
+function van(l, z, ramp, col) { items.push({ k: 'van', l, z, len: 8, ramp, col }); }
+function line(l, z, n, y = 0.9, arc = 0) { for (let i = 0; i < n; i++) cs.push({ x: hx(l), y: y + (arc ? Math.sin((i + 0.5) / n * Math.PI) * arc : 0), z: z - i * 1.6 }); }
+function row() {
+  const gap = Math.max(15, speed * 1.02), z = nextZ, k = Math.random(), a = K.irand(0, 2), b = (a + K.irand(1, 2)) % 3, c = 3 - a - b, hard = dist > 150;
+  if (k < 0.24) { items.push({ k: 'low', l: a, z }); line(a, z + 3.2, 5, 0.9, 1.7); if (hard) items.push({ k: Math.random() < 0.5 ? 'high' : 'low', l: b, z }); }
+  else if (k < 0.42) { items.push({ k: 'high', l: a, z }); line(a, z + 3, 4, 0.5); van(b, z, false, K.pick(THEMES[theme][2])); }
+  else if (k < 0.62) { van(a, z, true, K.pick(THEMES[theme][2])); line(a, z - 1, 5, 3.4); van(b, z - 1, false, K.pick(THEMES[theme][2])); if (hard) items.push({ k: 'low', l: c, z: z - 3 }); }
+  else if (k < 0.8) { van(a, z, false, K.pick(THEMES[theme][2])); van(b, z, false, K.pick(THEMES[theme][2])); line(c, z + 3, 6); }
+  else if (k < 0.92) { for (let l = 0; l < 3; l++) items.push({ k: l === a ? 'high' : 'low', l, z }); line(a, z + 2, 3, 0.5); }
+  else { items.push({ k: Math.random() < 0.5 ? 'mag' : 'shield', l: a, z }); van(b, z, false, K.pick(THEMES[theme][2])); line(c, z + 3, 5); }
+  nextZ -= gap + 8;
+}
+function floorAt(l, z) { // высота крыши фургона / пандуса под героем
+  let y = 0; for (const o of items) if (o.k === 'van' && o.l === l && z < o.z + (o.ramp ? 5 : 0) && z > o.z - o.len) { if (z > o.z) y = Math.max(y, (1 - (z - o.z) / 5) * 2.5); else y = 2.5; } return y;
+}
+function die() { if (K.invul > 0) return; if (shield > 0) { shield = 0; K.invul = 1.2; K.sfx('bonk'); K.shake(10); w.burst(p.x, 1.2, p.z, '#7CC8FF', 20, 7); return; } if (!(K.runT - stum < 7 && K.runT >= stum)) { stum = K.runT; K.invul = 1.3; K.sfx('bonk'); K.shake(12); K.floatText(K.L('Осторожно!', 'Careful!'), 270, 330, '#ffffff', 40); return; } K.sfx('bonk'); w.burst(p.x, 1.2, p.z, K.skin.shirt, 18, 7); K.freeze(0.08); K.over(); }
+let stum = -99; // первый удар прощается, второй за 7 секунд — конец
+K.run({
+  id: 'lanes', title: { ru: 'Три дорожки', en: 'Three Lanes' }, hint: { ru: 'Свайп: в сторону, вверх, вниз', en: 'Swipe left, right, up, down' }, gesture: 'swipe',
+  reset() { stum = -99;
+    p = { x: 0, y: 0, z: 0 }; lane = 1; vy = 0; slide = 0; speed = 11; dist = 0; got = 0; mag = 0; shield = 0; items = []; cs = []; theme = 0; nextZ = -26; seen = 0; w.setSky(THEMES[0][0]);
+    if (hero) root.remove(hero); hero = human(); hero.rotation.y = Math.PI; root.add(hero);
+    bub ||= put(root, box(1.7, 2.4, 1.4, '#7CC8FF', { alpha: 0.35, cast: false })); line(1, -10, 6); while (nextZ > -90) row();
+  },
+  reskin() { root.remove(hero); hero = human(); hero.rotation.y = Math.PI; root.add(hero); },
+  revive() { items = items.filter((o) => o.z < p.z - 22 || o.z - 8 > p.z + 4); p.y = 0; vy = 0; slide = 0; speed = Math.max(11, speed - 3); },
+  update(dt, inp) {
+    speed = Math.min(25, 11 + dist * 0.0105); p.z -= speed * dt; dist += speed * dt; mag -= dt; slide -= dt;
+    const s = inp.swipe; const jump = s === 'u' || inp.taps.some((q) => q.key), fl = floorAt(lane, p.z);
+    if (s === 'l' && lane > 0) { lane--; K.sfx('whoosh', { vol: 0.5 }); } if (s === 'r' && lane < 2) { lane++; K.sfx('whoosh', { vol: 0.5 }); }
+    if (jump && p.y <= fl + 0.05) { vy = JV; slide = 0; K.sfx('whoosh', { rate: 1.25, vol: 0.7 }); }
+    if (s === 'd') { slide = 0.62; if (p.y > fl + 0.1) vy = -20; K.sfx('whoosh', { rate: 0.8, vol: 0.6 }); }
+    p.x += K.clamp(hx(lane) - p.x, -17 * dt, 17 * dt); vy -= G * dt; p.y += vy * dt;
+    const f2 = floorAt(lane, p.z); if (p.y <= f2 && f2 - p.y < 1.3) { if (vy < -14) w.burst(p.x, f2, p.z, '#ffffff', 5, 3, 0.15); p.y = f2; vy = 0; }
+    for (const o of items) {
+      if (Math.abs(p.x - hx(o.l)) > 1.35) continue; const dz = p.z - o.z;
+      if (o.k === 'low' && Math.abs(dz) < 0.6 && p.y < 0.85) { die(); if (K.state !== 'play') return; o.z += 99; }
+      if (o.k === 'high' && Math.abs(dz) < 0.6 && p.y < 2.2 && slide <= 0) { die(); if (K.state !== 'play') return; o.z += 99; }
+      if (o.k === 'van' && dz < 0.5 && dz > -o.len && p.y < 1.9 && !(o.ramp && dz > -0.6)) { die(); if (K.state !== 'play') return; o.z += 99; }
+      if ((o.k === 'mag' || o.k === 'shield') && Math.abs(dz) < 1 && p.y < 2) { if (o.k === 'mag') mag = 9; else shield = 1; o.z += 99; K.sfx('powerup'); w.burst(p.x, 1.5, p.z, C.yellow, 14); }
+    }
+    for (const c of cs) {
+      if (mag > 0 && Math.abs(c.z - p.z) < 9) { c.x += (p.x - c.x) * dt * 12; c.y += (p.y + 1 - c.y) * dt * 12; c.z += (p.z - c.z) * dt * 12; }
+      if (Math.abs(c.z - p.z) < 0.9 && Math.abs(c.x - p.x) < 0.9 && Math.abs(c.y - p.y - 0.9) < 1.3) { c.z = 1e6; got++; K.sfx('coin', { rate: 1 + (got % 8) * 0.04 }); w.burst(c.x, c.y, p.z, '#FFE66B', 4, 3, 0.14); }
+    }
+    items = items.filter((o) => o.z < p.z + 10); cs = cs.filter((c) => c.z < p.z + 8); while (nextZ > p.z - 95) row();
+    const th = Math.floor(dist / 320) % 4; if (th !== theme) { theme = th; w.setSky(THEMES[theme][0]); K.sfx('gate_good', { vol: 0.6 }); }
+    K.score = Math.floor(dist / 2) + got * 5;
+  },
+  ai(inp) {
+    const look = speed * 0.42, bad = (l) => { let r = 0; for (const o of items) { const d = p.z - o.z; if (o.l !== l || d < -0.5 - (o.len || 0) || d > speed * 1.0) continue; if (o.k === 'van') r = Math.max(r, o.ramp ? 0 : 3); else if (o.k === 'low' || o.k === 'high') r = Math.max(r, 1); } return r; };
+    if (bad(lane) >= 3 && Math.abs(p.x - hx(lane)) < 0.4) { const alt = [lane - 1, lane + 1].filter((l) => l >= 0 && l < 3).sort((a, b) => bad(a) - bad(b)); inp.swipe = alt[0] < lane ? 'l' : 'r'; return; }
+    for (const o of items) { const d = p.z - o.z; if (o.l === lane && d > 0 && d < look * 0.62) { if (o.k === 'low' && p.y < 0.1) { inp.swipe = 'u'; return; } if (o.k === 'high' && slide <= 0.1) { inp.swipe = 'd'; return; } } }
+  },
+  draw() {
+    const t = K.t, run = K.state === 'play' || K.state === 'wait';
+    hero.position.set(p.x, p.y, p.z); hero.rotation.y = Math.PI + K.clamp((hx(lane) - p.x) * -0.25, -0.5, 0.5); hero.visible = !(K.invul > 0 && Math.sin(t * 40) > 0.3);
+    hero.anim(K.state === 'over' ? 'fall' : slide > 0 && p.y < 0.2 ? 'slide' : vy !== 0 && p.y > 0.1 ? 'jump' : run ? 'run' : 'idle', K.state === 'wait' ? t * 8 : dist * 1.05);
+    bub.visible = shield > 0; bub.position.set(p.x, p.y + 1.1, p.z);
+    cam.position.set(p.x * 0.55, 5.6 + p.y * 0.45, p.z + 7.6); cam.lookAt(p.x * 0.7, 1.4 + p.y * 0.5, p.z - 7); w.follow(0, p.z);
+    const Th = THEMES[theme], z0 = Math.ceil((p.z + 14) / 6) * 6;
+    road.begin(); side.begin(); bld.begin();
+    for (let i = 0; i < 19; i++) {
+      const z = z0 - i * 6, k = Math.abs(Math.round(z / 6)); road.add(0, -0.25, z, LW * 3 + 0.6, 0.5, 6, 0, k % 2 ? '#69749c' : '#7480aa');
+      for (const s of [-1, 1]) { side.add(s * 13.9, -0.2, z, 20, 0.6, 6, 0, k % 2 ? Th[1] : K.shade(Th[1], -0.07)); if ((k + (s > 0 ? 1 : 0)) % 2) { const h = 3 + ((k * 7 + s * 3) % 5) * 1.5, col = Th[2][(k + (s > 0 ? 2 : 0)) % 4]; bld.add(s * 8.6, h / 2, z, 4.4, h, 5, 0, col); bld.add(s * 6.38, h * 0.62, z, 0.08, h * 0.28, 3.4, 0, '#dff4ff'); bld.add(s * 8.6, h + 0.2, z, 4.8, 0.4, 5.4, 0, K.shade(col, -0.2)); } }
+    }
+    for (let i = 0; i < 9; i++) for (const s of [-1, 1]) side.add(s * LW / 2, 0.01, Math.ceil((p.z + 10) / 10) * 10 - i * 10, 0.14, 0.04, 2.4, 0, '#e8ecff');
+    road.end(); side.end(); bld.end();
+    low.begin(); coins.begin();
+    for (const o of items) {
+      const x = hx(o.l), z = o.z;
+      if (o.k === 'low') { for (let i = 0; i < 4; i++) low.add(x - 0.78 + i * 0.52, 0.55, z, 0.52, 0.5, 0.4, 0, i % 2 ? '#ffffff' : '#FF3B3B'); low.add(x - 0.8, 0.3, z, 0.2, 0.9, 0.5, 0, '#1D2440'); low.add(x + 0.8, 0.3, z, 0.2, 0.9, 0.5, 0, '#1D2440'); }
+      if (o.k === 'high') { low.add(x - 1.05, 1.3, z, 0.22, 2.6, 0.3, 0, '#1D2440'); low.add(x + 1.05, 1.3, z, 0.22, 2.6, 0.3, 0, '#1D2440'); low.add(x, 2.1, z, 2.1, 1.1, 0.4, 0, '#FFD60A'); for (let i = 0; i < 3; i++) low.add(x - 0.6 + i * 0.6, 2.1, z + 0.02, 0.24, 1.0, 0.42, 0, '#1D2440'); }
+      if (o.k === 'van') { const c = o.col; low.add(x, 1.4, z - o.len / 2, 2.1, 2.2, o.len, 0, c); low.add(x, 2.46, z - o.len / 2, 1.9, 0.1, o.len - 0.3, 0, K.shade(c, 0.35)); low.add(x, 0.2, z - o.len / 2, 1.9, 0.4, o.len - 0.6, 0, '#1D2440'); if (o.ramp) low.add(x, 1.22, z + 2.5, 1.9, 0.22, 5.7, 0, '#FFD60A', Math.atan2(2.5, 5)); else { low.add(x, 1.75, z + 0.02, 1.6, 0.8, 0.1, 0, '#dff4ff'); low.add(x - 0.7, 0.8, z + 0.03, 0.35, 0.3, 0.1, 0, '#FFF3A0'); low.add(x + 0.7, 0.8, z + 0.03, 0.35, 0.3, 0.1, 0, '#FFF3A0'); } }
+      if (o.k === 'mag') { const y = 1.3 + Math.sin(t * 4) * 0.15, r = t * 2; low.add(x, y + 0.35, z, 1.1, 0.35, 0.35, 0, '#FF3B3B'); low.add(x - 0.38, y - 0.1, z, 0.34, 0.7, 0.35, 0, '#FF3B3B'); low.add(x + 0.38, y - 0.1, z, 0.34, 0.7, 0.35, 0, '#FF3B3B'); low.add(x - 0.38, y - 0.5, z, 0.34, 0.25, 0.35, 0, '#fff'); low.add(x + 0.38, y - 0.5, z, 0.34, 0.25, 0.35, 0, '#fff'); }
+      if (o.k === 'shield') low.add(x, 1.3 + Math.sin(t * 4) * 0.15, z, 0.9, 0.9, 0.9, t * 2, '#4FC3FF', 0.6);
+    }
+    for (const c of cs) coins.add(c.x, c.y, c.z, 1, 1, 1, t * 3 + c.z);
+    low.end(); coins.end();
+    if (K.state === 'play') { K.icon('coin', W / 2 - 34, 136, 34); K.text(got, W / 2 - 10, 137, 28, C.yellow, 'left'); if (mag > 0) K.bar(mag / 9, 168, C.red); }
+  },
+});
+</script>
+</body>
+</html>

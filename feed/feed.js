@@ -10,6 +10,7 @@
   const all = new Map(window.CRAZYBLOX.games.map((g) => [g.id, g]));
   // order.js сайта: { home, feed } или общий список на обе страницы; игры, которых в нём нет, — в конец
   const O = window.CRAZYBLOX_ORDER || [], order = Array.isArray(O) ? O : O.feed || O.home || [], listed = new Set(order.map((o) => o.id));
+  const API = String(window.CRAZYBLOX_API || '').replace(/\/$/, '');
   const cards = [...order.filter((o) => o.show !== false).map((o) => all.get(o.id)), ...window.CRAZYBLOX.games.filter((g) => !listed.has(g.id))].filter((g) => g?.feed).map((g) => {
     const f = g.feed, r = (ru && f.ru) || {}, c = { id: g.id, dir: f.dir, color: f.color, own: !!f.ownMusic, quiet: !!f.quiet, store: !!f.store, links: g.links || [], name: r.name || g.name, started: false, ready: false, want: false };
     c.el = el('article', 'post wait'); c.el.id = g.id;
@@ -17,7 +18,11 @@
     c.win = el('div', 'win'); c.video = el('video'); Object.assign(c.video, { muted: true, loop: true, playsInline: true, preload: 'none' }); c.video.setAttribute('playsinline', '');
     c.play = el('button', 'play'); c.label = el('i'); c.play.append(c.label); c.play.onclick = () => (c.store ? open(c.links[0].url, '_blank', 'noopener') : start(c)); c.win.append(c.video, c.play);
     const acts = el('div', 'acts'), stopB = icon('stop solid', tr('Пауза', 'Pause'), '<path d="M8.500 6.500v11M15.500 6.500v11"/>'), share = icon('share solid', tr('Поделиться', 'Share'), '<path d="M13.500 5.500 20.500 12l-7 6.500V15c-4.500 0-7.500 1.200-9.500 4 .5-5.500 3.500-9.300 9.500-10z"/>'), next = icon('next', tr('Следующая игра', 'Next game'), '<path d="m6 9.500 6 6 6-6"/>');
-    stopB.onclick = () => stop(); share.onclick = () => shareGame(c); next.onclick = () => go(1); acts.append(stopB, share, next);
+    stopB.onclick = () => stop(); share.onclick = () => shareGame(c); next.onclick = () => go(1); if (API) {
+      const like = icon('like solid', tr('Нравится', 'Like'), '<path d="M12 19.500 4.800 12.300a4.600 4.600 0 0 1 7.200-5.700 4.600 4.600 0 0 1 7.200 5.700z"/>'), say = icon('say', tr('Комментарии', 'Comments'), '<path d="M12 4.500c4.700 0 8.500 3.200 8.500 7.200s-3.800 7.200-8.500 7.200c-.9 0-1.800-.1-2.600-.4L5 20l.9-3.500a6.700 6.700 0 0 1-2.400-4.800c0-4 3.800-7.200 8.500-7.200z"/>'); c.likeN = el('span'); c.sayN = el('span'); like.append(c.likeN); say.append(c.sayN); c.like = like;
+      like.onclick = () => social.like(c); say.onclick = () => social.open(c); acts.append(like, say);
+    }
+    acts.append(share, next, stopB);
     if (g.sale && (g.sale.price || (g.sale.example && window.CRAZYBLOX_DRAFT))) { const buy = icon('buy', tr('Купить игру', 'Get this game'), '<circle cx="12" cy="12" r="10.500" fill="#8a4b00" stroke="none"/><circle cx="12" cy="11.300" r="9.700" fill="#ffd60a" stroke="#ff9f1c" stroke-width="1.600"/><path d="M14.700 8.700c-.5-1-1.500-1.500-2.700-1.500-1.600 0-2.800.800-2.800 2.100 0 2.900 5.700 1.300 5.700 4.200 0 1.300-1.200 2.100-2.900 2.100-1.300 0-2.400-.6-2.900-1.600M12 5.500v11.600" stroke="#8a4b00" stroke-width="1.900"/>'); buy.onclick = () => shop(c, g.sale); acts.append(buy); }
     acts.append(el('span', 'gap'));
     for (const l of c.links) acts.append(store(l));
@@ -99,7 +104,7 @@
   feed.addEventListener('click', (e) => { if (dragged) { e.preventDefault(); e.stopPropagation(); dragged = false; } }, true); // потянул за кнопку — это не нажатие
   // колесо и тачпад: один жест — одна карточка
   let wAt = 0, wLast = 0, wAbs = 0;
-  addEventListener('wheel', (e) => { if (dlg.open || view === 'grid') return; e.preventDefault(); const n = e.timeStamp, a = Math.abs(e.deltaY), fresh = n - wLast > 160 || a > wAbs * 1.6; wLast = n; wAbs = a; if (a > 3 && fresh && n - wAt > 420) { wAt = n; go(Math.sign(e.deltaY)); } }, { passive: false });
+  addEventListener('wheel', (e) => { if (dlg.open || $('#talk').open || view === 'grid') return; e.preventDefault(); const n = e.timeStamp, a = Math.abs(e.deltaY), fresh = n - wLast > 160 || a > wAbs * 1.6; wLast = n; wAbs = a; if (a > 3 && fresh && n - wAt > 420) { wAt = n; go(Math.sign(e.deltaY)); } }, { passive: false });
   addEventListener('resize', () => { if (cur) { place(); put(yOf(pos), false); } }); feed.addEventListener('scroll', () => { feed.scrollTop = 0; });
   // ---------- вкладки: лента и плитка (3 колонки) ----------
   const grid = $('#grid'), tabs = { feed: $('#tabFeed'), grid: $('#tabGrid') }; let view = 'feed';
@@ -115,7 +120,7 @@
   tabs.feed.onclick = () => show('feed'); tabs.grid.onclick = () => show('grid'); tabs.feed.setAttribute('aria-pressed', true);
 
   $('#up').onclick = () => go(-1); $('#down').onclick = () => go(1); $('#up').ariaLabel = tr('Предыдущая игра', 'Previous game'); $('#down').ariaLabel = tr('Следующая игра', 'Next game');
-  addEventListener('keydown', (e) => { const d = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[e.key]; if (d && !playing && !dlg.open && view === 'feed') { e.preventDefault(); go(d); } });
+  addEventListener('keydown', (e) => { const d = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[e.key]; if (d && !playing && !dlg.open && !$('#talk').open && view === 'feed') { e.preventDefault(); go(d); } });
 
   // ---------- поделиться ----------
   let toastT = 0; const toast = (s) => { const t = $('#toast'); t.textContent = s; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2500); };
@@ -148,7 +153,7 @@
   // ---------- подсказка: палец и край следующей игры ----------
   let hintT = 0;
   function endHint() { clearTimeout(hintT); hint.hidden = true; posts.classList.remove('peek'); }
-  function showHint() { if (playing || dlg.open || view === 'grid' || N < 2 || (!loop && cur === cards.at(-1))) return; const h = Q.get('hint') || 'both'; hint.hidden = h === 'peek'; if (h !== 'finger') posts.classList.add('peek'); // ?hint=peek|finger — сравнить варианты
+  function showHint() { if (playing || dlg.open || $('#talk').open || view === 'grid' || N < 2 || (!loop && cur === cards.at(-1))) return; const h = Q.get('hint') || 'both'; hint.hidden = h === 'peek'; if (h !== 'finger') posts.classList.add('peek'); // ?hint=peek|finger — сравнить варианты
      hintT = setTimeout(endHint, 3050); }
   for (const n of ['wheel', 'touchstart', 'pointerdown', 'keydown']) addEventListener(n, endHint, { passive: true, capture: true });
 
@@ -166,6 +171,38 @@
       },
       state: () => ctx?.state || 'none',
     };
+  })();
+
+  // ---------- лайки и комментарии: сервер feed-comments, входа нет. Комментарий видят все после проверки, автор — сразу ----------
+  const social = (() => {
+    if (!API) return null; const box = $('#talk'), list = $('.list', box), form = $('form', box), note = $('p', form), get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* не сохранится */ } };
+    let uid = get('feed-uid', ''), liked = new Set(get('feed-likes', [])), nums = {}, at = null; if (!/^[a-f0-9]{32}$/.test(uid)) { uid = [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join(''); put('feed-uid', uid); }
+    const post = async (p, b) => { const r = await fetch(API + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uid, ...b }) }); return r.json(); }, short = (n) => (n > 999 ? `${(n / 1000).toFixed(1).replace('.0', '')}K` : n || '');
+    const draw = (c) => { const n = nums[c.id] || { c: 0, l: 0 }; c.likeN.textContent = short(n.l); c.sayN.textContent = short(n.c); c.like.classList.toggle('on', liked.has(c.id)); c.like.setAttribute('aria-pressed', liked.has(c.id)); };
+    const load = () => fetch(`${API}/counts`).then((r) => r.json()).then((j) => { if (!j.error) nums = j; for (const c of cards) draw(c); }).catch(() => {}); for (const c of cards) draw(c); void load();
+    async function like(c) { const on = !liked.has(c.id), n = (nums[c.id] ||= { c: 0, l: 0 }); if (on) liked.add(c.id); else liked.delete(c.id); n.l = Math.max(0, n.l + (on ? 1 : -1)); draw(c); put('feed-likes', [...liked]); try { const r = await post('/like', { game: c.id, on }); if ('likes' in r) { n.l = r.likes; draw(c); } } catch { /* счётчик обновится при следующем входе */ } }
+    const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 6e4)); return m < 1 ? tr('сейчас', 'now') : m < 60 ? tr(`${m} мин`, `${m}m`) : m < 1440 ? tr(`${Math.floor(m / 60)} ч`, `${Math.floor(m / 60)}h`) : tr(`${Math.floor(m / 1440)} дн`, `${Math.floor(m / 1440)}d`); };
+    const HUE = ['#ff6b81', '#ffa94d', '#ffd43b', '#51cf66', '#38d9c9', '#4dabf7', '#9775fa', '#f783ac'], any = (a) => a[Math.floor(Math.random() * a.length)];
+    function row(x) {
+      const r = el('article', x.owner ? 'team' : ''), ava = x.owner ? el('img', 'ava') : el('i', 'ava', [...x.name][0].toUpperCase()), d = el('div'), h = el('div', 'by'); if (x.owner) { ava.src = 'logo.webp'; ava.alt = ''; } else ava.style.background = HUE[[...x.name].reduce((s, ch) => s + ch.codePointAt(0), 0) % HUE.length];
+      h.append(el('b', '', x.name), el('time', '', ago(x.at))); d.append(h, el('p', '', x.text)); if (x.wait) d.append(el('small', '', tr('Видно только тебе, пока не проверим', 'Only you can see this until we check it')));
+      if (x.mine) { const b = el('button', 'del', tr('Удалить', 'Delete')); b.onclick = async () => { b.disabled = true; try { await post('/delete', { id: x.id }); await fill(); void load(); } catch { b.disabled = false; } }; d.append(b); } r.append(ava, d); return r;
+    }
+    async function fill() {
+      const c = at; try { const j = await post('/list', { game: c.id }); if (at !== c) return; if (!j.items) throw 0; const top = j.items.filter((x) => !x.parent), out = []; for (const t of top) { out.push(row(t)); for (const a of j.items.filter((x) => x.parent === t.id).reverse()) out.push(row(a)); }
+        list.replaceChildren(...(out.length ? out : [el('p', 'none', tr('Пока никто не написал. Будь первым!', 'No comments yet. Be the first!'))]));
+      } catch { if (at === c) list.replaceChildren(el('p', 'none', tr('Не получилось загрузить. Попробуй позже.', 'Could not load. Try again later.'))); }
+    }
+    const grow = () => { const t = form.text; t.style.height = 'auto'; t.style.height = `${Math.min(110, t.scrollHeight)}px`; $('.send', form).disabled = !t.value.trim(); };
+    function open(c) { if (playing) stop(); endHint(); at = c; $('header b', box).textContent = c.name; note.textContent = tr('Не пиши телефон, адрес и настоящую фамилию.', 'Do not share your phone, address or full name.'); note.className = ''; form.name.value = get('feed-name', '') || `${any(tr(['Быстрый', 'Ловкий', 'Весёлый', 'Хитрый', 'Сонный'], ['Speedy', 'Lucky', 'Happy', 'Sneaky', 'Sleepy']))} ${any(tr(['Кот', 'Блок', 'Енот', 'Пингвин', 'Лис'], ['Cat', 'Block', 'Raccoon', 'Penguin', 'Fox']))} ${10 + Math.floor(Math.random() * 90)}`; list.replaceChildren(el('p', 'none', '…')); grow(); box.showModal(); list.focus({ preventScroll: true }); void fill(); }
+    const WHY = { rude: tr('Без грубостей, пожалуйста.', 'Please keep it friendly.'), link: tr('Ссылки в комментариях нельзя.', 'Links are not allowed.'), contact: tr('Телефоны, почту и ники писать нельзя.', 'No phones, emails or usernames.'), often: tr('Слишком часто. Попробуй через 10 минут.', 'Too many. Try again in 10 minutes.'), twice: tr('Ты это уже писал.', 'You already wrote that.'), name: tr('Выбери другое имя.', 'Pick another name.'), spam: tr('Похоже на спам, напиши иначе.', 'Looks like spam, try other words.'), long: tr('Слишком длинно.', 'Too long.'), empty: tr('Напиши имя и текст.', 'Add a name and a message.') };
+    form.onsubmit = async (e) => {
+      e.preventDefault(); const b = $('.send', form); if (b.disabled) return; b.disabled = true; const c = at; let bad = ''; try { const r = await post('/add', { game: c.id, name: form.name.value, text: form.text.value, site: form.site.value }); if (!r.ok) bad = WHY[r.error] || tr('Не отправилось. Попробуй ещё раз.', 'Not sent. Try again.'); } catch { bad = tr('Нет связи. Попробуй ещё раз.', 'No connection. Try again.'); }
+      if (bad) { note.textContent = bad; note.className = 'bad'; b.disabled = false; return; } put('feed-name', form.name.value.trim()); form.text.value = ''; grow(); note.className = 'ok'; note.textContent = tr('Отправлено. Покажем всем после проверки.', 'Sent. Everyone will see it after a check.'); await fill(); list.scrollTop = 0;
+    };
+    form.text.oninput = grow; form.text.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer:coarse)').matches) { e.preventDefault(); form.requestSubmit(); } };
+    form.name.placeholder = form.name.ariaLabel = tr('Имя', 'Name'); form.text.placeholder = form.text.ariaLabel = tr('Комментарий', 'Comment'); $('a', form).textContent = tr('Что мы храним', 'What we store'); $('.send', form).ariaLabel = tr('Отправить', 'Send'); $('.x', box).ariaLabel = tr('Закрыть', 'Close'); $('.x', box).onclick = () => box.close(); box.onclick = (e) => { if (e.target === box) box.close(); }; box.onclose = () => { at = null; };
+    return { like, open };
   })();
 
   // ---------- музыка страницы: играет, пока листаешь; в игре молчит. Браузер разрешает звук только после первого нажатия ----------

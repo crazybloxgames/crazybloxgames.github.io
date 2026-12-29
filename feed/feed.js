@@ -41,7 +41,7 @@
     c.video.play().catch(() => {}); clearTimeout(timer);
     // сначала показываем видео, игру грузим следом
     timer = setTimeout(() => { load(c); media(near(i + 1), true); }, c.video.readyState > 2 ? 500 : 900);
-    const u = new URL(location.href); u.searchParams.set('game', c.id); history.replaceState(null, '', u);
+    const u = new URL(location.href); u.searchParams.delete('game'); u.pathname = `/feed/${c.id}/`; history.replaceState(null, '', u); // у каждой игры свой адрес со своей обложкой в мессенджерах
     if (!loop) { $('#up').disabled = !i; $('#down').disabled = i === cards.length - 1; }
   }
   function load(c) {
@@ -120,7 +120,7 @@
   // ---------- поделиться ----------
   let toastT = 0; const toast = (s) => { const t = $('#toast'); t.textContent = s; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2500); };
   async function shareGame(c) {
-    const url = `${location.origin}${location.pathname}?game=${c.id}`;
+    const url = `${location.origin}/feed/${c.id}/`;
     if (navigator.share) { try { await navigator.share({ title: c.name, url }); } catch { /* закрыли окно */ } return; }
     try { await navigator.clipboard.writeText(url); toast(tr('Ссылка скопирована', 'Link copied')); return; } catch { /* нет https */ }
     const t = el('textarea'); t.value = url; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); toast(ok ? tr('Ссылка скопирована', 'Link copied') : url);

@@ -2,7 +2,7 @@
 (() => {
   const Q = new URLSearchParams(location.search), $ = (s, r = document) => r.querySelector(s);
   const ru = /^ru/i.test(Q.get('lang') || navigator.language), tr = (a, b) => (ru ? a : b);
-  const feed = $('#feed'), posts = $('#posts'), hint = $('#hint');
+  const wall = $('#wall'), feed = $('#feed'), posts = $('#posts'), hint = $('#hint');
   document.documentElement.lang = ru ? 'ru' : 'en';
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const icon = (cls, label, d) => { const b = el('button', cls); b.setAttribute('aria-label', label); b.title = label; b.innerHTML = `<svg viewBox="0 0 24 24">${d}</svg>`; return b; };
@@ -11,12 +11,12 @@
   // order.js сайта: { home, feed } или общий список на обе страницы; игры, которых в нём нет, — в конец
   const O = window.CRAZYBLOX_ORDER || [], order = Array.isArray(O) ? O : O.feed || O.home || [], listed = new Set(order.map((o) => o.id));
   const cards = [...order.filter((o) => o.show !== false).map((o) => all.get(o.id)), ...window.CRAZYBLOX.games.filter((g) => !listed.has(g.id))].filter((g) => g?.feed).map((g) => {
-    const f = g.feed, r = (ru && f.ru) || {}, c = { id: g.id, dir: f.dir, own: !!f.ownMusic, quiet: !!f.quiet, store: !!f.store, links: g.links || [], name: r.name || g.name, started: false, ready: false, want: false };
+    const f = g.feed, r = (ru && f.ru) || {}, c = { id: g.id, dir: f.dir, color: f.color, own: !!f.ownMusic, quiet: !!f.quiet, store: !!f.store, links: g.links || [], name: r.name || g.name, started: false, ready: false, want: false };
     c.el = el('article', 'post wait'); c.el.id = g.id;
     const head = el('div', 'head'), logo = el('img'), who = el('div'); logo.src = 'logo.webp'; logo.alt = ''; logo.draggable = false; who.append(el('b', '', c.name), el('span', '', r.genre || g.genre.join(' · '))); head.append(logo, who);
     c.win = el('div', 'win'); c.video = el('video'); Object.assign(c.video, { muted: true, loop: true, playsInline: true, preload: 'none' }); c.video.setAttribute('playsinline', '');
     c.play = el('button', 'play'); c.label = el('i'); c.play.append(c.label); c.play.onclick = () => (c.store ? open(c.links[0].url, '_blank', 'noopener') : start(c)); c.win.append(c.video, c.play);
-    const acts = el('div', 'acts'), stopB = icon('stop', tr('Пауза', 'Pause'), '<path d="M8 5v14M16 5v14"/>'), share = icon('share', tr('Поделиться', 'Share'), '<path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/>'), next = icon('next', tr('Следующая игра', 'Next game'), '<path d="m5 9 7 7 7-7"/>');
+    const acts = el('div', 'acts'), stopB = icon('stop solid', tr('Пауза', 'Pause'), '<path d="M8.500 6.500v11M15.500 6.500v11"/>'), share = icon('share solid', tr('Поделиться', 'Share'), '<path d="M13.500 5.500 20.500 12l-7 6.500V15c-4.500 0-7.500 1.200-9.500 4 .5-5.500 3.500-9.300 9.500-10z"/>'), next = icon('next', tr('Следующая игра', 'Next game'), '<path d="m6 9.500 6 6 6-6"/>');
     stopB.onclick = () => stop(); share.onclick = () => shareGame(c); next.onclick = () => go(1); acts.append(stopB, share, next);
     if (g.sale && (g.sale.price || (g.sale.example && window.CRAZYBLOX_DRAFT))) { const buy = icon('buy', tr('Купить игру', 'Get this game'), '<circle cx="12" cy="12" r="10.500" fill="#8a4b00" stroke="none"/><circle cx="12" cy="11.300" r="9.700" fill="#ffd60a" stroke="#ff9f1c" stroke-width="1.600"/><path d="M14.700 8.700c-.5-1-1.500-1.500-2.700-1.500-1.600 0-2.800.800-2.800 2.100 0 2.900 5.700 1.300 5.700 4.200 0 1.300-1.200 2.100-2.900 2.100-1.300 0-2.400-.6-2.900-1.600M12 5.500v11.600" stroke="#8a4b00" stroke-width="1.900"/>'); buy.onclick = () => shop(c, g.sale); acts.append(buy); }
     acts.append(el('span', 'gap'));
@@ -36,7 +36,7 @@
   function media(c, v) { if (!c) return; if (!c.video.poster) c.video.poster = `video/${c.dir}/cover.jpg`; if (v && !c.video.src) { c.video.preload = 'auto'; c.video.src = `video/${c.dir}/trailer.mp4`; } }
   function select(c) {
     if (cur === c) return; if (playing) stop();
-    const old = cur, i = cards.indexOf(c); cur = c; media(c, true); for (const d of [-2, -1, 1, 2]) media(near(i + d), false);
+    const old = cur, i = cards.indexOf(c); cur = c; wall.style.setProperty('--tint', c.color || '#2f6bff'); media(c, true); for (const d of [-2, -1, 1, 2]) media(near(i + d), false);
     if (old) { old.video.pause(); setTimeout(() => { if (cur !== old) unload(old); }, 380); }
     c.video.play().catch(() => {}); clearTimeout(timer);
     // сначала показываем видео, игру грузим следом
@@ -52,9 +52,9 @@
   function start(c) {
     if (cur !== c) { page(cards.indexOf(c)); return; }
     endHint(); audio.unlock(); if (!c.ready) { c.want = true; clearTimeout(timer); load(c); return; }
-    $('.end', c.win)?.remove(); playing = c; c.want = false; c.el.classList.add('on'); c.video.pause(); audio.on(!c.own, c.quiet); send(c, c.started ? 'resume' : 'play'); c.started = true; c.frame.focus({ preventScroll: true }); label(c);
+    $('.end', c.win)?.remove(); playing = c; c.want = false; c.el.classList.add('on'); c.video.pause(); audio.on(!c.own, c.quiet); send(c, c.started ? 'resume' : 'play'); c.started = true; lounge.sync(); c.frame.focus({ preventScroll: true }); label(c);
   }
-  function stop() { const c = playing; if (!c) return; playing = null; send(c, 'pause'); audio.off(); c.el.classList.remove('on'); if (cur === c && !document.hidden) c.video.play().catch(() => {}); label(c); }
+  function stop() { const c = playing; if (!c) return; playing = null; send(c, 'pause'); audio.off(); lounge.sync(); c.el.classList.remove('on'); if (cur === c && !document.hidden) c.video.play().catch(() => {}); label(c); }
   function over(c, m) {
     stop(); c.video.pause(); c.started = false; label(c);
     const e = el('div', 'end'), again = el('button', 'again', tr('Ещё раз', 'Play again')), next = el('button', '', tr('Дальше', 'Next game'));
@@ -69,7 +69,7 @@
     else if (m.type === 'over' && playing === c) over(c, m);
     else if (m.type === 'pause' && playing === c) stop();
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); cur?.video.pause(); } else if (cur && !playing && view === 'feed') cur.video.play().catch(() => {}); });
+  document.addEventListener('visibilitychange', () => { lounge.sync(); if (document.hidden) { stop(); cur?.video.pause(); } else if (cur && !playing && view === 'feed') cur.video.play().catch(() => {}); });
 
   // ---------- листание как в TikTok: тянешь пальцем или мышью, отпустил — лента сама доводится ----------
   const H = () => near(mod(pos)).el.offsetHeight, yOf = (v) => -v * H(), put = (y, anim) => { posts.style.transition = anim ? 'transform .34s cubic-bezier(.2,.8,.2,1)' : 'none'; posts.style.transform = `translate3d(0,${y}px,0)`; };
@@ -168,6 +168,28 @@
     };
   })();
 
+  // ---------- музыка страницы: играет, пока листаешь; в игре молчит. Браузер разрешает звук только после первого нажатия ----------
+  const lounge = (() => {
+    const T = [['velvet', 'Velvet Midnight'], ['after-hours', 'After Hours'], ['lofi', tr('Лоу-фай', 'Lo-fi')], ['tindly', 'Tindly'], ['lounge', tr('Лаунж', 'Lounge')], ['evening', tr('Вечер', 'Evening')]];
+    const bar = $('#bar'), title = $('#track em'), pp = $('#pp'), a = new Audio(); a.preload = 'none'; let n = 0, on = true, ctx = null, gain = null, t = 0, armed = false;
+    try { const v = JSON.parse(localStorage.getItem('feed-music')); if (v && typeof v === 'object') { n = Math.max(0, T.findIndex((x) => x[0] === v.track)); on = v.on !== false; } } catch { /* хранилище закрыто */ }
+    const want = () => on && armed && !playing && !document.hidden, save = () => { try { localStorage.setItem('feed-music', JSON.stringify({ track: T[n][0], on })); } catch { /* не сохранится */ } };
+    function draw() { title.textContent = T[n][1]; bar.classList.toggle('playing', want()); pp.ariaLabel = pp.title = want() ? tr('Выключить музыку', 'Pause music') : tr('Включить музыку', 'Play music'); }
+    function sync() {
+      $('#wall').classList.toggle('still', !!playing); draw(); clearTimeout(t); if (!ctx) return; const go = want(), now = ctx.currentTime; gain.gain.cancelScheduledValues(now); gain.gain.setTargetAtTime(go ? 0.55 : 0, now, go ? 0.5 : 0.08);
+      if (go) { const src = `music/${T[n][0]}.mp3`; if (a.getAttribute('src') !== src) a.src = src; void ctx.resume(); a.play().catch((e) => { if (e.name === 'NotAllowedError') { armed = false; draw(); } }); } else if (document.hidden) a.pause(); else t = setTimeout(() => { if (!want()) a.pause(); }, 400);
+    }
+    // iPhone не даёт менять громкость у <audio>, поэтому звук идёт через Web Audio
+    function arm() { if (!ctx) { ctx = new AudioContext(); gain = ctx.createGain(); gain.gain.value = 0; ctx.createMediaElementSource(a).connect(gain).connect(ctx.destination); } armed = true; }
+    const wake = (e) => { if (on && !playing && !armed && !(e.target.closest && e.target.closest('#player'))) { arm(); sync(); } };
+    for (const e of ['pointerup', 'touchend', 'keydown', 'click']) addEventListener(e, wake, { passive: true });
+    function step(d) { n = (n + d + T.length) % T.length; on = true; save(); arm(); sync(); if (getComputedStyle($('#track')).display === 'none') toast(T[n][1]); }
+    pp.onclick = () => { on = !want(); save(); arm(); if (on && playing) stop(); sync(); };
+    $('#prev').onclick = () => { if (playing) stop(); step(-1); }; $('#nextT').onclick = () => { if (playing) stop(); step(1); }; $('#prev').ariaLabel = $('#prev').title = tr('Предыдущий трек', 'Previous track'); $('#nextT').ariaLabel = $('#nextT').title = tr('Следующий трек', 'Next track'); $('#home').ariaLabel = tr('На сайт CrazyBlox', 'CrazyBlox site');
+    a.onended = () => { n = (n + 1) % T.length; save(); sync(); }; draw();
+    return { sync, state: () => `${a.paused ? 'stop' : 'play'}:${T[n][0]}:${gain ? gain.gain.value.toFixed(2) : 0}:${a.currentTime.toFixed(1)}` };
+  })();
+
   const first = cards.find((c) => c.id === Q.get('game')) || cards[0]; page(cards.indexOf(first), false); if (Q.get('view') === 'grid') show('grid'); hintT = setTimeout(showHint, 2500);
-  window.__site = { cards, go, start: () => start(cur), stop, page, audio: audio.state, get cur() { return cur.id; }, get playing() { return playing?.id || null; } }; // для проверки
+  window.__site = { cards, go, start: () => start(cur), stop, page, audio: audio.state, music: lounge.state, get cur() { return cur.id; }, get playing() { return playing?.id || null; } }; // для проверки
 })();

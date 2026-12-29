@@ -10,6 +10,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "meow-choir",
+    "color": "#E8488A",
     "short": "Guide the yarn, make the cats sing.",
     "ru": {
      "name": "Мяу-хор",
@@ -28,6 +29,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "santa-demo",
+    "color": "#3E7BE0",
     "short": "Grab the gifts and bring them to the village.",
     "ru": {
      "name": "Сани Санты",
@@ -51,6 +53,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "doll-revenge",
+    "color": "#E8323F",
     "short": "Hit and fling the doll, earn coins for new weapons. She remembers and comes for you.",
     "ru": {
      "name": "Месть куклы",
@@ -70,6 +73,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "egg-demo",
+    "color": "#22B8E6",
     "short": "Beat the wave to the bunker.",
     "ru": {
      "name": "Беги от цунами",
@@ -97,6 +101,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "gate-racer",
+    "color": "#2E9BFF",
     "short": "Four lanes, speed gates and fuel. Hit the nitro and finish first.",
     "ru": {
      "name": "Гонка ворот",
@@ -120,6 +125,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "plane-demo",
+    "color": "#2E9BFF",
     "short": "Time the throw and fly your paper plane through the rings.",
     "ru": {
      "name": "Самолётик",
@@ -143,6 +149,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "wall-demo",
+    "color": "#FF9F1C",
     "short": "Grow stronger at the gates and smash through brick walls.",
     "ru": {
      "name": "Сквозь стены",
@@ -166,12 +173,93 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "hover-racer",
+    "color": "#FF40D0",
     "short": "Neon track, full speed.",
     "ru": {
      "name": "Неоновая гонка",
      "genre": "Гонка · 3D",
      "short": "Неоновая трасса и полный газ."
     }
+   },
+   "links": []
+  },
+  {
+   "id": "gift-avalanche",
+   "name": "Steal Gifts: Avalanche",
+   "genre": [
+    "Downhill",
+    "Christmas"
+   ],
+   "feed": {
+    "dir": "gift-avalanche",
+    "color": "#3FA9F5",
+    "short": "Grab the gifts and outrun the avalanche.",
+    "ru": {
+     "name": "Беги от лавины",
+     "genre": "Спуск · Новый год",
+     "short": "Хватай подарки и уезжай от лавины."
+    },
+    "ownMusic": true
+   },
+   "links": []
+  },
+  {
+   "id": "cat-ball",
+   "name": "Cat on a Ball",
+   "genre": [
+    "Balance",
+    "Cats"
+   ],
+   "feed": {
+    "dir": "cat-ball",
+    "color": "#F28C28",
+    "short": "Roll the ball down the track and keep the cat on top.",
+    "ru": {
+     "name": "Кот на шаре",
+     "genre": "Баланс · Котики",
+     "short": "Кати шар по трассе и не урони кота."
+    },
+    "ownMusic": true
+   },
+   "links": []
+  },
+  {
+   "id": "tattoo-tryon",
+   "name": "Tattoo Studio",
+   "genre": [
+    "Relax",
+    "Art"
+   ],
+   "feed": {
+    "dir": "tattoo-tryon",
+    "color": "#8E5BD6",
+    "short": "Trace the lines, shade, and wipe it clean.",
+    "ru": {
+     "name": "Тату-студия",
+     "genre": "Релакс · Рисование",
+     "short": "Обводи линии, клади тень и стирай лишнюю краску."
+    },
+    "ownMusic": true
+   },
+   "links": []
+  },
+  {
+   "id": "foot-spa",
+   "name": "Foot Spa",
+   "genre": [
+    "Relax",
+    "ASMR"
+   ],
+   "feed": {
+    "dir": "foot-spa",
+    "color": "#F08CA8",
+    "short": "Foam, oil and a soft massage. No timer, no rush.",
+    "ru": {
+     "name": "Спа для стоп",
+     "genre": "Релакс · ASMR",
+     "short": "Пена, масло и мягкий массаж. Без таймера и спешки."
+    },
+    "ownMusic": true
    },
    "links": []
   },
@@ -184,6 +272,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "asmr-keys",
+    "color": "#6C5CFF",
     "short": "Run across the keys and stand on your letter in time.",
     "ru": {
      "name": "Живая клавиатура",
@@ -203,6 +292,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "prison-demo",
+    "color": "#FF7A1A",
     "short": "Push the guards off the platform and open three gates.",
     "ru": {
      "name": "Побег из тюрьмы",
@@ -230,6 +320,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "raft-run",
+    "color": "#2A9FC4",
     "short": "Collect logs, pick the best gates and make it before sunset.",
     "ru": {
      "name": "Сплав на плоту",
@@ -248,6 +339,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "bubbles",
+    "color": "#3FA9F5",
     "short": "100,000 bubbles. Start with a finger, finish with a mega roller.",
     "ru": {
      "name": "Пузырики",
@@ -267,6 +359,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "ballblox-party",
+    "color": "#2ED573",
     "store": true,
     "short": "Four party games on a giant ball.",
     "ru": {
@@ -295,6 +388,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "minecart",
+    "color": "#E0912F",
     "store": true,
     "short": "Send the carts and sort the gems by color.",
     "ru": {
@@ -323,6 +417,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "tindly",
+    "color": "#D6409F",
     "store": true,
     "short": "Match, chat and pick your replies.",
     "ru": {
@@ -347,6 +442,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "meme-songs",
+    "color": "#1FA7A0",
     "store": true,
     "short": "Tap to the beat with famous memes.",
     "ru": {
@@ -371,6 +467,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "hop-up",
+    "color": "#3D7BFF",
     "short": "Bounce higher and higher. Do not fall.",
     "ru": {
      "name": "Выше облаков",
@@ -389,6 +486,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "lanes",
+    "color": "#2F9BFF",
     "short": "Jump, duck and switch lanes. Grab every coin.",
     "ru": {
      "name": "Три дорожки",
@@ -407,6 +505,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "merge",
+    "color": "#FF9F1C",
     "short": "Drop planets. Two of a kind become a bigger one.",
     "ru": {
      "name": "Слияние планет",
@@ -425,6 +524,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "arena",
+    "color": "#8E5BFF",
     "short": "Your hero shoots on his own. Level up and reach the boss.",
     "ru": {
      "name": "Арена блоков",
@@ -443,6 +543,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "stack",
+    "color": "#FF9F1C",
     "short": "Drop each block dead on. A miss cuts the edge.",
     "ru": {
      "name": "Башня блоков",
@@ -461,6 +562,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "slope",
+    "color": "#7CC8FF",
     "short": "It only gets faster. Stay on the slope and hit the ramps.",
     "ru": {
      "name": "С горки!",
@@ -479,6 +581,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "dodge",
+    "color": "#8E5BFF",
     "short": "Blocks rain from the sky. Dodge as long as you can.",
     "ru": {
      "name": "Камнепад",
@@ -497,6 +600,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "obby",
+    "color": "#2ED573",
     "short": "Eight levels of lava, beams, trampolines and fading tiles.",
     "ru": {
      "name": "Обби",
@@ -515,6 +619,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "cubes",
+    "color": "#7C8CFF",
     "short": "Stack cubes under your feet. Taller stack, bigger multiplier.",
     "ru": {
      "name": "Гора кубов",
@@ -533,6 +638,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "miner",
+    "color": "#9C6B45",
     "short": "Dig down, sell ore, upgrade your pickaxe. A chest waits below.",
     "ru": {
      "name": "Шахтёр",
@@ -551,6 +657,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "snake",
+    "color": "#2ED573",
     "short": "Eat apples and keep clear of your tail.",
     "ru": {
      "name": "Студ-змей",
@@ -569,6 +676,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "brickshot",
+    "color": "#4A3B8F",
     "short": "Aim and fire a stream of balls before the blocks reach the floor.",
     "ru": {
      "name": "Залп по блокам",
@@ -587,6 +695,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "pop",
+    "color": "#2F9BFF",
     "short": "Thirty seconds, a sky of balloons. Gold ones add time.",
     "ru": {
      "name": "Лопни-ка!",
@@ -605,6 +714,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "sort",
+    "color": "#6A5BD0",
     "short": "Sort the blocks so every tube holds a single color.",
     "ru": {
      "name": "Цвет к цвету",
@@ -623,6 +733,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "ring-tap",
+    "color": "#3B1E6B",
     "short": "Tap when the hand hits the target. It speeds up.",
     "ru": {
      "name": "Ритм-круг",
@@ -641,6 +752,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "coins",
+    "color": "#B5654A",
     "short": "Tap the chest for coins. See a bomb? Hands off!",
     "ru": {
      "name": "Сундук монет",
@@ -659,6 +771,7 @@ window.CRAZYBLOX = {
    ],
    "feed": {
     "dir": "pong",
+    "color": "#0E6BA8",
     "short": "Return the ball and score on a bot that learns.",
     "ru": {
      "name": "Блок-понг",

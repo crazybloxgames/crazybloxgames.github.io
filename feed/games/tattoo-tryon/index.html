@@ -1,0 +1,920 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<script src="./adapter.js" data-ready="html[data-loaded]"></script>
+<script>addEventListener('load', () => setTimeout(() => { document.documentElement.dataset.loaded = 1; }, 1200));</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Tattoo game (draft)</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:radial-gradient(120% 80% at 50% 30%,#3b3148,#120f17);font-family:system-ui,sans-serif;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{border:0;border-radius:14px;padding:14px 22px;font:700 17px system-ui;cursor:pointer;background:#3a3346;color:#fff}
+button.go{background:#2fbf6b}
+#next,#tryon{position:fixed;left:50%;transform:translateX(-50%);min-width:180px;display:none}
+#next{bottom:calc(24px + env(safe-area-inset-bottom))}
+#tryon{bottom:calc(86px + env(safe-area-inset-bottom));padding:10px 18px;font-size:14px}
+#pb{position:fixed;right:12px;top:calc(12px + env(safe-area-inset-top));width:46px;height:46px;padding:0}
+#pick,#shop,#pause{position:fixed;inset:0;display:none;flex-direction:column;overflow:auto;color:#fff;padding:12px;background:#120f17e6}
+#pick,#shop{background:#17121f}
+.sheet{margin:auto;width:100%;max-width:360px;display:flex;flex-direction:column;gap:10px}
+.sheet header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sheet h2{font-size:22px}
+.sheet h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#a99fc0;margin-top:4px}
+.wallet{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:20px;background:#2a2435;font:800 16px system-ui;color:#ffd75a}
+.wallet svg{width:20px;height:20px}
+.big{padding:16px;font-size:19px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.two button{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 6px;font-size:15px}
+.two svg{width:22px;height:22px}
+button.gold{background:linear-gradient(#ffd75a,#f39a1e);color:#3a2000}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:#2a2435}
+.seg button{padding:10px;background:none;color:#bbb}
+.seg button.sel{background:#2fbf6b;color:#fff}
+#mhint{font-size:13px;color:#bbb;text-align:center;margin-top:-4px}
+#pause .sheet{max-width:260px}
+#pause h2,#ver{text-align:center}
+#ver{color:#888;font-size:12px}
+#turn,#zoom{position:fixed;bottom:calc(92px + env(safe-area-inset-bottom));display:none;touch-action:none}
+#turn{margin-left:-136px}
+#zoom{margin-left:6px}
+#turn,#zoom{left:50%;width:130px;padding:11px 0;border-radius:24px;background:#3a3346dd;color:#fff;font:700 15px system-ui;text-align:center;cursor:ew-resize}
+#bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));display:none;gap:6px;padding:6px;border-radius:20px;background:#2a2435ee}
+#bar button{width:64px;height:64px;padding:2px;border-radius:14px;border:3px solid transparent;background:#3f374f;color:#fff;font:700 11px system-ui;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#bar button.sel{border-color:#2fbf6b;background:#2f5443}
+#bar button.need{border-color:#ffcb3d;animation:pulse .9s infinite}
+#bar button:disabled{opacity:.35}
+#bar #color{border-color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;font-size:13px}
+svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#shopbtn{position:fixed;right:10px;top:calc(68px + env(safe-area-inset-top));width:62px;height:62px;border-radius:18px;border:3px solid #fff;padding:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(#ffd75a,#f39a1e);color:#3a2000;box-shadow:0 4px 12px #0008}
+#shopbtn b{font:800 13px system-ui}
+#shopbtn.hot{animation:pulse .9s infinite}
+#shopbtn.low::after{content:'!';position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;background:#e0443f;color:#fff;font:800 15px/22px system-ui}
+#home{position:fixed;right:68px;top:calc(12px + env(safe-area-inset-top));width:44px;height:44px;padding:5px;border-radius:12px;border:0;background:#3a3346dd;color:#fff;display:none}
+@keyframes pulse{50%{scale:1.1}}
+#pick,#gal,#shop,#pause{z-index:5}
+.card.sel{border-color:#2fbf6b}
+#gal{position:fixed;inset:0;background:#120f17f2;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;padding:16px}
+#works{max-height:65vh;overflow:auto}
+#rows{display:flex;flex-direction:column;gap:8px}
+#parts{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+#parts button{padding:10px 0;font-size:13px;border-radius:12px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:6px}
+.card{padding:4px 2px;background:#fff;color:#222;border:3px solid transparent;border-radius:12px;font:700 11px system-ui}
+.card.sel{border-color:#2fbf6b;box-shadow:0 0 0 2px #2fbf6b}
+.card canvas{position:static;width:100%;height:56px;object-fit:contain}
+.card.add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#3a3346;color:#fff;cursor:pointer}
+.card.add svg{width:36px;height:36px}
+#works{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;max-width:360px}
+#shop #close{position:sticky;bottom:0;box-shadow:0 0 0 12px #17121f}
+.row{display:flex;align-items:center;gap:8px;background:#2a2435;border-radius:14px;padding:8px 10px;min-height:56px}
+.row i{width:28px;height:28px;border-radius:50%;border:2px solid #fff;flex:none}
+.row span{flex:1;font:700 15px system-ui}
+.row small{display:block;font:400 12px system-ui;color:#bbb}
+.row button{padding:10px 12px;font-size:14px;white-space:nowrap}
+.row button:disabled{opacity:.4;cursor:default}
+#tune{position:fixed;left:8px;top:110px;width:210px;padding:10px 12px;border-radius:14px;background:#2a2435ee;color:#fff;display:none;font:700 13px system-ui}
+#tune label{display:block;margin-bottom:8px}
+#tune input{width:100%}
+#tune button{padding:8px 12px;font-size:13px;margin-right:6px}
+#place{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(46px + env(safe-area-inset-bottom));width:260px;display:none;flex-direction:column;align-items:center;gap:8px;padding:10px 14px;border-radius:20px;background:#2a2435ee;color:#fff;font:700 13px system-ui}
+#place label{display:flex;align-items:center;gap:8px;width:100%}
+#place span{width:62px}
+#place input{flex:1;min-width:0}
+#works figure{width:104px;text-align:center;color:#ffcb3d;font-size:14px}
+#works img{width:100%;border-radius:10px;display:block}
+#tool.on{background:#e0443f}
+#ready{position:fixed;right:10px;top:calc(142px + env(safe-area-inset-top));padding:10px 14px;font-size:15px;display:none}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="c"></canvas>
+<button id="pb" aria-label="pause">II</button>
+<button id="tryon"></button>
+<div id="turn"></div>
+<div id="place"><label><span id="lsize"></span><input id="psize" type="range" min="35" max="130"></label><label><span id="lang2"></span><input id="pang" type="range" min="-180" max="180"></label><button id="ink2" class="go"></button></div>
+<div id="zoom"></div>
+<button id="ready" class="go"></button>
+<div id="bar"><button data-tool="liner"><span></span></button><button data-tool="shader"><span></span></button><button data-tool="towel"><span></span></button><button data-tool="laser"><span></span></button><button id="color" aria-label="ink"></button></div>
+<button id="shopbtn" aria-label="shop"><b id="coins"></b></button>
+<button id="home" aria-label="menu"></button>
+<button id="next" class="go"></button>
+<div id="pick"><div class="sheet">
+  <header><h2 id="ktitle"></h2><span class="wallet"></span></header>
+  <h3 id="hpart"></h3><div id="parts"></div>
+  <h3 id="hart"></h3><div id="cards"></div>
+  <h3 id="hmode"></h3><div class="seg"><button id="easy"></button><button id="pro"></button></div>
+  <small id="mhint"></small>
+  <button id="cont" class="go big"></button>
+  <button id="start" class="go big"></button>
+  <div class="two"><button id="mine"></button><button id="store" class="gold"></button></div>
+</div></div>
+<div id="gal">
+  <h2 id="gtitle"></h2>
+  <div id="works"></div>
+  <button id="back" class="go"></button>
+</div>
+<div id="tune"></div>
+<div id="shop"><div class="sheet">
+  <header><h2 id="stitle"></h2><span class="wallet"></span></header>
+  <div id="rows"></div>
+  <button id="close" class="go big"></button>
+</div></div>
+<div id="pause"><div class="sheet">
+  <h2 id="ptitle"></h2>
+  <button id="snd"></button>
+  <button id="mode"></button>
+  <button id="lang"></button>
+  <button id="bal"></button>
+  <button id="again"></button>
+  <div class="two"><button id="tomenu"></button><button id="resume" class="go"></button></div>
+  <div id="ver">v0.16 (16)</div>
+</div></div>
+<script type="module">
+import * as THREE from './lib/three.module.min.js';
+import { mandala, mountains } from './designs.js';
+import { wallet, save, machine, MACHINES, INK_PRICE, reward, buyInk, buyMachine, lend } from './shop.js';
+const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), TAU = Math.PI * 2;
+const TXT = {
+  ru: { newTat: 'Новое тату', start: 'Начать', hpart: 'Часть тела', hmach: 'Машинки', hink: 'Краски', easyHint: 'Игла сама держит линию', proHint: 'Всё своей рукой, платят больше', own: 'Свой', load2: 'Загрузить', bodies: ['Рука', 'Нога', 'Плечо', 'Спина', 'Кисть'], toMenu: 'В меню', liner: 'Контур', shader: 'Заливка', towel: 'Салфетка', pickTool: { liner: 'Возьми контурную иглу', shader: 'Возьми заливочную иглу', towel: 'Возьми салфетку' }, place: 'Поставь', hintPlace: 'Двигай рисунок · фон крутит руку', go: 'Набить', size: 'Размер', angle: 'Поворот', line: 'Обведи', wipe: 'Сотри', shade: 'Тени', hintLine: 'Веди примерно по линиям', hintWipe: 'Сотри лишние чернила', hintShade: 'Наведи тени кистью',
+    next: 'Дальше', again: 'Заново', tryon: 'Примерка', pause: 'Пауза', on: 'Звук: вкл', off: 'Звук: выкл', lang: 'Язык: RU', resume: 'Продолжить',
+    r: ['Ну... носить можно', 'Хорошая работа!', 'Вау, идеально!'], done: 'Тату готова!', spin: 'Покрути руку пальцем', load: 'Загрузка...', pick: 'Режим', easy: 'Легко', pro: 'Мастер', parts: ['морду', 'гриву слева', 'гриву справа'], turn: 'Крути', zoom: 'Зум', laser: 'Лазер', balance: 'Настройка', reset: 'Сброс', knobs: ['Вмятина кожи', 'Ширина вмятины', 'Притяжение линии'], coins: 'Монеты', shop: 'Магазин', buy: 'Купить', refill: 'Долить', take: 'Взять', chosen: 'Выбрано', close: 'Назад', dry: 'Чернила кончились', debt: 'Чёрные чернила дали в долг', machines: ['Новичок', 'Катушка', 'Ротор'], perks: ['обычная машинка', 'быстрее и экономнее', 'самая быстрая и мягкая'], inks: ['Чёрные', 'Синие', 'Красные', 'Зелёные', 'Фиолетовые'], ready: 'Готово', stencil: 'Трафарет', mine: 'Мои работы', back: 'Назад', empty: 'Пока пусто: набей первую тату', names: ['Лев', 'Мандала', 'Горы'], pieces: ['центр', 'левый край', 'правый край'], machine: 'Машинка', rest: 'Дай клиенту передохнуть', tired: 'Клиент измучился' },
+  en: { newTat: 'New tattoo', start: 'Start', hpart: 'Body part', hmach: 'Machines', hink: 'Inks', easyHint: 'The needle holds the line', proHint: 'All by hand, pays more', own: 'Mine', load2: 'Upload', bodies: ['Arm', 'Leg', 'Shoulder', 'Back', 'Hand'], toMenu: 'Menu', liner: 'Liner', shader: 'Shader', towel: 'Towel', pickTool: { liner: 'Pick the liner needle', shader: 'Pick the shader needle', towel: 'Pick the towel' }, place: 'Place it', hintPlace: 'Drag the art · background turns the arm', go: 'Ink it', size: 'Size', angle: 'Angle', line: 'Trace', wipe: 'Wipe', shade: 'Shade', hintLine: 'Follow the lines roughly', hintWipe: 'Wipe off the extra ink', hintShade: 'Brush in the shading',
+    next: 'Next', again: 'Restart', tryon: 'Try on', pause: 'Pause', on: 'Sound: on', off: 'Sound: off', lang: 'Language: EN', resume: 'Resume',
+    r: ['Well... wearable', 'Nice work!', 'Wow, perfect!'], done: 'Tattoo complete!', spin: 'Drag to turn the arm', load: 'Loading...', pick: 'Mode', easy: 'Easy', pro: 'Pro', parts: ['the face', 'left mane', 'right mane'], turn: 'Turn', zoom: 'Zoom', laser: 'Laser', balance: 'Tuning', reset: 'Reset', knobs: ['Skin dent', 'Dent width', 'Line magnet'], coins: 'Coins', shop: 'Shop', buy: 'Buy', refill: 'Refill', take: 'Use', chosen: 'In use', close: 'Back', dry: 'Out of ink', debt: 'Black ink lent to you', machines: ['Rookie', 'Coil', 'Rotary'], perks: ['basic machine', 'faster, saves ink', 'fastest and gentlest'], inks: ['Black', 'Blue', 'Red', 'Green', 'Purple'], ready: 'Done', stencil: 'Stencil', mine: 'My works', back: 'Back', empty: 'Nothing yet: ink your first tattoo', names: ['Lion', 'Mandala', 'Peaks'], pieces: ['the centre', 'left side', 'right side'], machine: 'Machine', rest: 'Give the client a break', tired: 'The client is worn out' }
+};
+let lang = Q.get('lang') || (navigator.language.startsWith('ru') ? 'ru' : 'en'), t = TXT[lang] || TXT.en, soundOn = !Q.has('mute');
+const hud2 = $('c'), x = hud2.getContext('2d');
+let vw = innerWidth, vh = innerHeight, dpr = 1;
+x.fillStyle = '#fff'; x.font = '700 18px system-ui'; x.textAlign = 'center'; hud2.width = vw; hud2.height = vh; x.fillText(t.load, vw / 2, vh / 2);
+
+/* ---------- загрузка ---------- */
+const img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const svg = d => `<svg viewBox="0 0 32 32">${d}</svg>`;
+const ICON = {
+  liner: svg('<path d="M4 28l7-7M10 18l4 4M12 20L24 8l4 4-12 12M21 11l4 4"/>'),
+  shader: svg('<path d="M10 18l4 4M12 20L24 8l4 4-12 12M11 19l-7 4M12 21l-6 6M14 22l-3 7"/>'),
+  towel: svg('<path d="M6 8c5-3 9 3 14 0l6 1v15c-5 3-9-3-14 0l-6-1zM11 14h10M11 19h7"/>'),
+  laser: svg('<path d="M5 6l8 8M13 14l5 5M9 16l9-9 5 5-9 9zM24 22v6M21 25h6M27 19l2 2"/>'),
+  bag: svg('<path d="M6 11h20l-2 17H8zM11 14V9a5 5 0 0110 0v5"/>'),
+  home: svg('<path d="M4 15L16 5l12 10M8 13v14h16V13M14 27v-8h4v8"/>'),
+  coin: '<svg viewBox="0 0 32 32" style="fill:#ffc93c;stroke:#a86a00"><circle cx="16" cy="16" r="13"/><circle cx="16" cy="16" r="7"/></svg>',
+  photo: svg('<path d="M5 7h22v18H5zM5 21l7-7 6 6 4-4 5 5M21 12h.1"/>'),
+  plus: svg('<path d="M16 7v18M7 16h18"/>')
+};
+const PART_NAMES = ['arm', 'leg', 'shoulder', 'back', 'hand'];
+const SCALE = [1, 1, 1, .85, .7], FAR = [1, 1, 1, 1.35, 1.3]; // FAR: насколько дальше камера (широкая спина, пальцы кисти) // на кисти рисунок сразу поменьше
+const [lineImg, shadeImg, ...models] = await Promise.all([img('img/lion-line.png'), img('img/lion-shade.png'), ...PART_NAMES.map(n => Promise.all([fetch(n + '.json').then(r => r.json()), fetch(n + '.bin').then(r => r.arrayBuffer())]))]);
+let bodyN = Math.max(0, PART_NAMES.indexOf(Q.get('part'))), meta = models[0][0];
+
+/* ---------- холст кожи: развёртка предплечья ---------- */
+const CW = 1024, CH = Math.round(CW * (meta.y1 - meta.y0) / (TAU * meta.R * meta.span));
+const mk = (w = CW, h = CH) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+const ctx = (c, read) => c.getContext('2d', { willReadFrequently: !!read });
+// трафареты: картинки и овал первого куска (доли ширины и высоты)
+const DESIGNS = [
+  { line: lineImg, shade: shadeImg, rx: .27, ry: .31, cy: .52, names: 'parts' },
+  { ...mandala(), rx: .27, ry: .27, cy: .5, names: 'pieces' },
+  { ...mountains(), rx: .3, ry: .25, cy: .5, names: 'pieces' }
+];
+// чернила: цвет линии и цвет тени
+const INKS = [[[14, 22, 26], [30, 44, 48]], [[18, 44, 130], [38, 72, 165]], [[140, 16, 30], [172, 38, 50]], [[8, 88, 58], [28, 118, 82]], [[78, 28, 128], [108, 52, 158]]];
+const rgbCss = c => `rgb(${c})`;
+let design = 0, inkN = +Q.get('ink') || 0, used = new Set(), LW, LH, LX, LY;
+// белый фон -> прозрачность, цвет чернил свой
+function layer(source, rgb, gain) {
+  const c = mk(), g = ctx(c, true); placed(g, source);
+  const d = g.getImageData(0, 0, CW, CH), p = d.data;
+  for (let i = 0; i < p.length; i += 4) { const a = p[i + 3] ? Math.min(255, (255 - p[i]) * gain) : 0; p[i] = rgb[0]; p[i + 1] = rgb[1]; p[i + 2] = rgb[2]; p[i + 3] = a < 10 ? 0 : a; }
+  g.putImageData(d, 0, 0); return c;
+}
+let lineAll, shadeAll, PARTS;
+const inkLayers = () => { lineAll = layer(DESIGNS[design].line, INKS[inkN][0], 1.25); shadeAll = layer(DESIGNS[design].shade, INKS[inkN][1], .7); };
+// где и как лежит трафарет: центр на холсте кожи, размер и поворот
+const place = { x: 0, y: 0, s: 1, r: 0 };
+function placed(g, img) { g.save(); g.translate(place.x, place.y); g.rotate(place.r); g.drawImage(img, -LW * place.s / 2, -LH * place.s / 2, LW * place.s, LH * place.s); g.restore(); }
+let ghost;
+// весь рисунок за один заход: сначала контур, потом салфетка, потом тени
+function mount() {
+  inkLayers();
+  PARTS = [{ clip: c => { c.beginPath(); c.rect(0, 0, CW, CH); c.clip(); }, cx: place.x, cy: place.y }];
+  guard();
+}
+function setDesign(i) {
+  design = i; const d = DESIGNS[i];
+  const fit = Math.min(680 / d.line.width, 900 / d.line.height); LW = Math.round(d.line.width * fit); LH = Math.round(d.line.height * fit); LX = (CW - LW) / 2; LY = Math.round((CH - LH) / 2) - 20;
+  Object.assign(place, { x: LX + LW / 2, y: LY + LH / 2, s: SCALE[bodyN], r: 0 });
+  ghost = mk(d.line.width, d.line.height); const g = ctx(ghost, true); g.drawImage(d.line, 0, 0);
+  const im = g.getImageData(0, 0, ghost.width, ghost.height), p = im.data;
+  for (let k = 0; k < p.length; k += 4) { const a = p[k + 3] ? Math.min(255, (255 - p[k]) * 1.25) : 0; p[k] = 42; p[k + 1] = 34; p[k + 2] = 224; p[k + 3] = a; }
+  g.putImageData(im, 0, 0);
+  mount();
+}
+function cut(source, part) { const c = mk(), g = ctx(c, true); g.save(); part.clip(g); g.drawImage(source, 0, 0); g.restore(); return c; }
+function recolor(c, color, alpha) { const o = mk(), g = ctx(o); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.globalAlpha = alpha; g.fillRect(0, 0, CW, CH); return o; }
+function sample(c, step, min) {
+  const d = ctx(c, true).getImageData(0, 0, CW, CH).data, out = [];
+  for (let y = 0; y < CH; y += step) for (let px = 0; px < CW; px += step) {
+    let best = 0, bx = px, by = y;
+    for (let j = 0; j < step; j += 2) for (let i = 0; i < step; i += 2) { const a = d[((y + j) * CW + px + i) * 4 + 3]; if (a > best) { best = a; bx = px + i; by = y + j; } }
+    if (best >= min) out.push({ x: bx, y: by, on: false });
+  }
+  return out;
+}
+const CELL = 32;
+function grid(pts) { const m = new Map(); for (const p of pts) { const k = (p.x / CELL | 0) + 999 * (p.y / CELL | 0); (m.get(k) || m.set(k, []).get(k)).push(p); } return m; }
+function around(m, px, py, fn, span = 1) { const i = px / CELL | 0, j = py / CELL | 0; for (let b = j - span; b <= j + span; b++) for (let a = i - span; a <= i + span; a++) for (const p of m.get(a + 999 * b) || []) fn(p, Math.hypot(p.x - px, p.y - py)); }
+
+// все линии рисунка: по ним «магнитит» иглу, какой бы кусок сейчас ни набивали
+let allLines, keepA;
+function nearest(px, py) { let best = null, d0 = pull(); around(allLines, px, py, (q, d) => { if (d < d0) { d0 = d; best = q; } }, 2); return best && { x: best.x, y: best.y, d: d0 }; }
+// «оберег»: сами линии рисунка с запасом, лазер их не трогает
+const keep = mk(), onDesign = p => keepA[((p.y | 0) * CW + (p.x | 0)) * 4 + 3] > 100;
+function guard() {
+  allLines = grid(sample(lineAll, 6, 110));
+  const g = ctx(keep, true); g.clearRect(0, 0, CW, CH); for (const [dx, dy] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) g.drawImage(lineAll, dx, dy);
+  keepA = g.getImageData(0, 0, CW, CH).data;
+}
+// игла держится одной линии: ползёт по соседним точкам в сторону пальца и не перепрыгивает на параллельную
+let lock = null;
+function follow(p, draw) {
+  const gap = q => Math.hypot(q.x - p.x, q.y - p.y), free = nearest(p.x, p.y);
+  if (lock && (gap(lock) > pull() * 1.3 || (free && free.d < 9 && gap(lock) > 26))) lock = null;
+  if (!lock) { if (!free) return null; lock = free; draw(lock); return lock; }
+  for (let hop = 0; hop < machine().hop; hop++) {
+    let best = null, d0 = gap(lock) - .5;
+    around(allLines, lock.x, lock.y, (q, d) => { if (d < 11 && gap(q) < d0) { d0 = gap(q); best = q; } });
+    if (!best) break;
+    lock = best; draw(lock);
+  }
+  return lock;
+}
+const ink = mk(), ix = ctx(ink), shade = mk(), sx = ctx(shade), redC = mk(), rx = ctx(redC), tex = mk(), tx = ctx(tex);
+const stamp = mk(128, 128), st = ctx(stamp), mask = mk(), mx = ctx(mask), wet = mk(), wx = ctx(wet);
+const shadeOf = () => { const c = mk(); ctx(c, true).drawImage(shadeAll, 0, 0); return c; };
+// то, что уже прокрашено на этом куске: тень по маске мазков, не темнее оригинала
+function wetShade() { wx.globalCompositeOperation = 'source-over'; wx.clearRect(0, 0, CW, CH); wx.drawImage(D.shade, 0, 0); wx.globalCompositeOperation = 'destination-in'; wx.drawImage(mask, 0, 0); }
+
+/* ---------- 3D ---------- */
+const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, alpha: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, .1, 60);
+scene.add(new THREE.HemisphereLight(0xfff1e6, 0x8c665e, 1.15));
+const key = new THREE.DirectionalLight(0xfff3e6, 2.3); key.position.set(-2.5, 4.5, 5); key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -2.5, right: 2.5, top: 4, bottom: -2, near: 1, far: 14 }); key.shadow.normalBias = .05; key.shadow.radius = 4; key.target.position.set(0, 1.3, 0);
+const rim = new THREE.DirectionalLight(0xbcc8ff, .7); rim.position.set(4, 1, -2.5);
+const fill = new THREE.DirectionalLight(0xffd9c4, .5); fill.position.set(3, -1, 4);
+const under = new THREE.DirectionalLight(0xffdccb, .45); under.position.set(-1, -4, 1.5); // подсветка снизу: без неё складки под большим пальцем чернеют
+scene.add(key, key.target, rim, fill, under);
+
+const map = new THREE.CanvasTexture(tex); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+const press = { uPress: { value: new THREE.Vector3(0, -9, 0) }, uDepth: { value: 0 }, uWide: { value: .0045 } };
+// подстройка «на ощупь» (только тестовая сборка): проценты от базовых значений
+const TUNE_DEF = { dent: 100, wide: 100, pull: 100 }, tune = (() => { try { return { ...TUNE_DEF, ...JSON.parse(localStorage.getItem('tattoo-game.tune')) }; } catch { return { ...TUNE_DEF }; } })();
+const DENT = .009, pull = () => machine().magnet * tune.pull / 100;
+press.uWide.value = .0045 * (tune.wide / 100) ** 2;
+function geometry([meta, bin]) {
+  const n = meta.verts, m = meta.tris, g = new THREE.BufferGeometry(); let o = 0;
+  const take = (Type, len) => { const a = new Type(bin, o, len); o += len * 4; return a; };
+  g.setAttribute('position', new THREE.BufferAttribute(take(Float32Array, n * 3), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(take(Float32Array, n * 3), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(take(Float32Array, n * 2), 2));
+  g.setAttribute('ao', new THREE.BufferAttribute(take(Float32Array, n), 1));
+  g.setIndex(new THREE.BufferAttribute(take(Uint32Array, m * 3), 1));
+  return g;
+}
+const uL = { value: meta.L }, GEO = models.map(geometry);
+const skin = new THREE.MeshPhysicalMaterial({ color: 0xd29a7c, map, roughness: .52, sheen: .35, sheenRoughness: .5, sheenColor: 0xff9d80, clearcoat: .07, clearcoatRoughness: .45 });
+skin.onBeforeCompile = s => {
+  Object.assign(s.uniforms, press, { uL });
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float ao; varying float vAO; varying vec3 vP; uniform vec3 uPress; uniform float uDepth; uniform float uWide;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAO = ao; vP = position; vec3 dp = position - uPress; transformed -= normal * uDepth * exp(-dot(dp, dp) / uWide);');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+    varying float vAO; varying vec3 vP; uniform float uL;
+    float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+      return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
+    .replace('#include <map_fragment>', `if (vMapUv.x > -.5) diffuseColor.rgb *= texture2D(map, vMapUv).rgb;
+    float big = n3(vP * 5.), mid = n3(vP * 17.), pore = n3(vP * 85.);
+    diffuseColor.rgb *= 1. + (big - .5) * .16 + (mid - .5) * .10 + (pore - .5) * .13;
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, .84, .82), smoothstep(.5, .8, n3(vP * 9. + 7.)) * .5 + smoothstep(uL + .5, uL + 1.7, vP.y) * .55);
+    diffuseColor.rgb *= mix(vec3(.38, .2, .16), vec3(1.), smoothstep(.15, 1., vAO));`)
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    normal = normalize(normal + (vec3(n3(vP * 70.), n3(vP * 70. + 19.), n3(vP * 70. + 41.)) - .5) * .16 + (vec3(n3(vP * 24. + 3.), n3(vP * 24. + 23.), n3(vP * 24. + 47.)) - .5) * .09);`);
+};
+const armMesh = new THREE.Mesh(GEO[0], skin); armMesh.receiveShadow = armMesh.castShadow = true;
+const armG = new THREE.Group(); armG.add(armMesh); scene.add(armG);
+function setPart(i) {
+  bodyN = i; meta = models[i][0]; armMesh.geometry = GEO[i]; uL.value = i ? 99 : meta.L; // покраснение кисти только у руки
+  const mid = meta.axis.y.findIndex(v => v > (meta.y0 + meta.y1) / 2);
+  armMesh.position.set(-meta.axis.x[mid], 0, -meta.axis.z[mid]);
+}
+setPart(bodyN);
+
+// машинка: игла в начале координат, корпус по +y
+const std = (color, metalness, roughness) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
+const steel = std(0xc8ccd4, .9, .28), black = std(0x1b1a20, .5, .38), purple = std(0x6a45e0, .75, .25), brass = std(0xd9a441, .9, .3);
+const gun = new THREE.Group();
+const part = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.castShadow = true; gun.add(m); return m; };
+const cyl = (r1, r2, h) => new THREE.CylinderGeometry(r1, r2, h, 24);
+const needleM = part(cyl(.006, .0015, .09), steel, 0, .045, 0);
+part(cyl(.026, .012, .07), steel, 0, .11, 0);
+part(cyl(.05, .042, .2), black, 0, .245, 0);
+for (let i = 0; i < 6; i++) part(new THREE.TorusGeometry(.05, .007, 8, 24), steel, 0, .175 + i * .028, 0).rotation.x = Math.PI / 2;
+part(cyl(.028, .028, .09), steel, 0, .385, 0);
+part(new THREE.BoxGeometry(.2, .045, .07), purple, .05, .44, 0);
+part(new THREE.BoxGeometry(.045, .2, .07), purple, .13, .54, 0);
+for (const dx of [-.025, .065]) { part(cyl(.037, .037, .12), brass, dx, .525, 0); part(cyl(.042, .042, .014), black, dx, .592, 0); part(cyl(.042, .042, .014), black, dx, .462, 0); }
+part(new THREE.BoxGeometry(.19, .022, .05), steel, .02, .625, 0);
+part(cyl(.016, .016, .05), steel, .02, .65, 0);
+part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(.13, .63, 0), new THREE.Vector3(.2, .85, .02), new THREE.Vector3(.55, .95, .1), new THREE.Vector3(1.1, .6, .2), new THREE.Vector3(2.2, .9, 0)]), 40, .016, 8), black, 0, 0, 0);
+gun.scale.setScalar(.85); scene.add(gun);
+// лазер: ручка с красным лучом, кончик луча в начале координат
+const zap = new THREE.Group(), white = std(0xe8e6ee, .3, .35), glow = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
+const zpart = (geo, mat, py) => { const m = new THREE.Mesh(geo, mat); m.position.y = py; m.castShadow = mat !== glow; zap.add(m); return m; };
+zpart(cyl(.004, .004, .1), glow, .05); zpart(cyl(.03, .018, .05), black, .125); zpart(cyl(.055, .05, .3), white, .3); zpart(cyl(.058, .058, .03), purple, .36); zpart(cyl(.03, .055, .06), black, .48);
+zpart(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, .5, 0), new THREE.Vector3(.05, .75, 0), new THREE.Vector3(.5, .9, .1), new THREE.Vector3(2, .8, 0)]), 30, .016, 8), black, 0);
+const spot = zpart(new THREE.SphereGeometry(.016, 12, 8), glow, 0); scene.add(zap);
+// салфетка
+const clothGeo = new THREE.PlaneGeometry(.44, .36, 40, 32);
+{ const p = clothGeo.attributes.position, col = [];
+  for (let i = 0; i < p.count; i++) {
+    let a = p.getX(i), b = p.getY(i); const u = a / .22, v = b / .18, round = 1 - .2 * u * u * v * v; a *= round * (1 + .05 * Math.sin(v * 7)); b *= round * (1 + .06 * Math.sin(u * 5));
+    const fold = Math.sin(a * 24 + b * 13 + 2 * Math.sin(b * 11)) * Math.sin(b * 21 - a * 8), bunch = .075 * Math.exp(-(a * a + b * b) / .008);
+    p.setXYZ(i, a, b, .026 * fold + bunch - a * a * .9 + .035); const k = .86 + .14 * Math.max(-1, Math.min(1, fold * 1.6 + bunch * 8)); col.push(k, k * 1.005, k * 1.015);
+  }
+  clothGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); clothGeo.computeVertexNormals(); }
+const towel = new THREE.Mesh(clothGeo, new THREE.MeshStandardMaterial({ color: 0xf4f6f8, vertexColors: true, roughness: .95, side: THREE.DoubleSide })); towel.castShadow = true; scene.add(towel);
+
+/* ---------- состояние ---------- */
+let starSum = 0, hard = Q.get('mode') === 'pro', picking = false, idx, stage, D, pts, cells, pg, cg, blobs, done, travel, total, introT, mood = 'calm', moodT = 0, stars = 0, paused = false, dirty = true;
+let finger = null, needle = null, sparks = [], now = 0, lastBlob = 0, roll = 0, rollGoal = 0, spin = 0, view = { x: 0, y: 1.4, h: 1.6, w: 1 }, wiped = 0;
+let tool = 'liner', wrong = 0, laser = false, turn = 0, calm = 100, busy = 0, bad = 0, strays = [];
+const upset = v => { calm = Math.max(0, calm - v * (hard ? 1 : .5) * machine().calm); };
+let lineQ = 0, shadeQ = 0, pay = 0;
+const accuracy = () => travel ? Math.max(0, 1 - bad / travel) : 1;
+const uvRoll = px => meta.flat ? 0 : -((px / CW) - .5) * TAU * meta.span; // у плоских частей рисунок и так спереди
+const worldY = py => meta.y0 + (1 - py / CH) * (meta.y1 - meta.y0);
+
+function start(n) {
+  ownInk(); inkLayers(); idx = n; D = PARTS[n]; stage = 'intro'; introT = 0; lineQ = shadeQ = 0; paintGun();
+  D.line ??= cut(lineAll, D); D.shade ??= shadeOf(n); mx.clearRect(0, 0, CW, CH); D.stencil ??= recolor(D.line, '#2a22e0', 1);
+  pts = sample(D.line, 8, 110); pg = grid(pts);
+  const inked = ix.getImageData(0, 0, CW, CH).data; for (const q of pts) if (inked[(q.y * CW + q.x) * 4 + 3] > 100) q.on = true;
+  cells = sample(D.shade, 18, 70); cg = grid(cells);
+  D.tint ??= recolor(D.shade, '#1f7bff', .85);
+  blobs = []; done = 0; travel = 0; bad = 0; lock = null; laser = false; turn = 0; zoom = 1; panX = panY = 0; calm = Math.min(100, calm + 20); sparks = []; finger = needle = null; mood = 'calm'; wiped = 0;
+  rollGoal = uvRoll(D.cx) * .8; dirty = true; hud();
+}
+function reset() { for (const g of [ix, sx, rx]) g.clearRect(0, 0, CW, CH); used = new Set(); starSum = 0; strays = []; calm = 100; busy = 0; paused = false; spin = 0; $('pause').style.display = 'none'; start(0); }
+function hud() {
+  $('home').style.display = 'block';
+  $('next').style.display = stage === 'result' || stage === 'final' ? 'block' : 'none';
+  $('next').textContent = stage === 'final' ? t.newTat : t.next;
+  $('tryon').style.display = stage === 'final' ? 'block' : 'none';
+  $('tryon').textContent = t.tryon;
+  $('turn').style.display = working() ? 'block' : 'none'; if (stage === 'place') $('turn').style.display = 'none'; $('turn').textContent = '‹  ' + t.turn + '  ›';
+  $('zoom').style.display = working() ? 'block' : 'none'; $('zoom').textContent = '−  ' + t.zoom + '  +';
+  tools2(); early(); placing();
+  const col = $('color'); col.style.display = stage === 'line' || stage === 'shade' ? 'block' : 'none'; col.style.background = rgbCss(INKS[inkN][0]); inkBadge();
+}
+// смена цвета: набитое остаётся как есть, дальше идут новые чернила
+function setInk(n) {
+  inkN = n % INKS.length; inkLayers(); if (!D) return;
+  for (const P of PARTS) { delete P.line; delete P.shade; delete P.tint; }
+  D.line = cut(lineAll, D); D.shade = shadeOf(idx); D.tint = recolor(D.shade, '#1f7bff', .85); dirty = true; hud();
+}
+// своя картинка: тёмное на светлом -> контур (только тёмные места) и тени (полутона); никуда не отправляется
+async function addOwn(file) {
+  const src = await createImageBitmap(file), k = Math.min(1, 900 / Math.max(src.width, src.height));
+  const w = Math.max(1, Math.round(src.width * k)), h = Math.max(1, Math.round(src.height * k));
+  const make = tone => { const c = mk(w, h), g = ctx(c, true); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(src, 0, 0, w, h);
+    const im = g.getImageData(0, 0, w, h), p = im.data; for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = tone(p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11); g.putImageData(im, 0, 0); return c; };
+  const own = { line: make(v => Math.max(0, Math.min(255, (v - 90) * 3.2))), shade: make(v => v > 222 ? 255 : v) };
+  DESIGNS[OWN] = own; setDesign(OWN); menuReset(); cards();
+}
+function cards() {
+  $('cards').replaceChildren(...DESIGNS.map((d, i) => {
+    const b = document.createElement('button'), c = mk(200, 200), g = ctx(c), k = 200 / Math.max(d.line.width, d.line.height);
+    g.drawImage(d.line, (200 - d.line.width * k) / 2, (200 - d.line.height * k) / 2, d.line.width * k, d.line.height * k);
+    b.className = 'card' + (i === design ? ' sel' : ''); b.append(c, t.names[i] ?? t.own); b.onclick = () => { setDesign(i); menuReset(); cards(); };
+    return b;
+  }), upload());
+  $('parts').replaceChildren(...t.bodies.map((name, i) => { const b = document.createElement('button'); b.textContent = name; if (i === bodyN) b.className = 'go'; b.onclick = () => { setPart(i); setDesign(design); menuReset(); cards(); }; return b; }));
+}
+function upload() {
+  const l = document.createElement('label'), input = document.createElement('input');
+  l.className = 'card add'; input.type = 'file'; input.accept = 'image/*'; input.hidden = true; input.onchange = () => input.files[0] && addOwn(input.files[0]).catch(() => {});
+  l.innerHTML = ICON.plus; l.append(t.load2, input); return l;
+}
+// в меню сменили рисунок или часть тела — начатую работу продолжить уже нельзя
+function menuReset() { reset(); $('cont').style.display = 'none'; $('start').textContent = t.start; $('start').classList.add('go'); }
+function openMenu() {
+  setPause(false); $('shop').style.display = 'none'; const going = !['final', 'place', 'intro'].includes(stage);
+  pick(); $('cont').style.display = going ? 'block' : 'none'; $('start').textContent = going ? t.newTat : t.start; $('start').classList.toggle('go', !going);
+}
+// галерея своих работ: маленький снимок тату на коже
+const STORE = 'tattoo-game.works', works = () => { try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; } };
+function saveWork() {
+  const c = mk(208, 250), g = ctx(c), k = Math.min(208 / LW, 250 / LH) * .92, ox = (208 - LW * k) / 2, oy = (250 - LH * k) / 2;
+  g.fillStyle = '#d9a283'; g.fillRect(0, 0, 208, 250); g.globalCompositeOperation = 'multiply';
+  g.translate(ox + LW * k / 2, oy + LH * k / 2); g.scale(k / place.s, k / place.s); g.rotate(-place.r); g.translate(-place.x, -place.y);
+  for (const src of [shade, ink]) g.drawImage(src, 0, 0);
+  try { localStorage.setItem(STORE, JSON.stringify([{ img: c.toDataURL('image/jpeg', .8), stars: Math.round(starSum / PARTS.length) }, ...works()].slice(0, 12))); } catch {}
+}
+function gallery() {
+  const list = works(); $('gal').style.display = 'flex'; $('gtitle').textContent = t.mine; $('back').textContent = t.back;
+  $('works').replaceChildren(...(list.length ? list.map(w => { const f = document.createElement('figure'), i = new Image(); i.src = w.img; f.append(i, '★'.repeat(Math.max(1, Math.min(3, w.stars)))); return f; }) : [t.empty]));
+}
+// кнопка лазера видна, только когда есть что стирать
+const inkBadge = () => { $('color').textContent = Math.ceil(wallet.ink[inkN]) + '%'; };
+const ownInk = () => { if (wallet.ink[inkN] <= 0) { const n = wallet.ink.findIndex(v => v > 0); if (n >= 0) inkN = n; } };
+function openShop(dry) {
+  const lent = lend(); paused = true; finger = lock = needle = null; pid = null;
+  $('shop').style.display = 'flex'; $('stitle').textContent = lent ? t.debt : dry ? t.dry : t.shop; wallets(); $('close').textContent = t.close;
+  const row = (dot, name, note, ...buttons) => { const d = document.createElement('div'), sp = document.createElement('span'), sm = document.createElement('small'); d.className = 'row'; sp.textContent = name; sm.textContent = note; sp.append(sm); if (dot) { const i = document.createElement('i'); i.style.background = dot; d.append(i); } d.append(sp, ...buttons); return d; };
+  const btn = (text, on, off, go) => { const b = document.createElement('button'); b.textContent = text; b.disabled = !!off; if (go) b.className = 'go'; b.onclick = () => { on(); openShop(); }; return b; };
+  const head = text => { const h = document.createElement('h3'); h.textContent = text; return h; };
+  $('rows').replaceChildren(head(t.hmach),
+    ...MACHINES.map((m, i) => row(null, t.machines[i], t.perks[i], wallet.own[i]
+      ? btn(wallet.m === i ? t.chosen : t.take, () => { wallet.m = i; save(); }, wallet.m === i)
+      : btn(t.buy + ' ' + m.price, () => buyMachine(i), wallet.coins < m.price, true))),
+    head(t.hink), ...INKS.map((c, i) => row(rgbCss(c[0]), t.inks[i], Math.ceil(wallet.ink[i]) + '%',
+      ...(wallet.ink[i] > 0 ? [btn(inkN === i ? t.chosen : t.take, () => useInk(i), inkN === i)] : []),
+      ...(wallet.ink[i] < 100 ? [btn(t.refill + ' ' + INK_PRICE[i], () => { if (buyInk(i) && wallet.ink[inkN] <= 0) useInk(i); }, wallet.coins < INK_PRICE[i], true)] : []))));
+  paintGun();
+}
+function useInk(i) { if (i !== inkN) setInk(i); }
+function closeShop() { $('shop').style.display = 'none'; paused = false; ownInk(); hud(); if (picking) pick(); }
+const paintGun = () => purple.color.setHex(machine().body);
+function early() {
+  const b = $('ready'); b.textContent = t.ready;
+  b.style.display = (stage === 'line' || stage === 'shade') && done > .5 ? 'block' : 'none';
+}
+function tools2() {
+  if (!strays.length && tool === 'laser') tool = NEED[stage] || 'liner';
+  laser = tool === 'laser';
+  $('bar').style.display = working() ? 'flex' : 'none';
+  for (const b of $('bar').querySelectorAll('[data-tool]')) {
+    const id = b.dataset.tool; b.lastElementChild.textContent = t[id];
+    b.classList.toggle('sel', tool === id); b.classList.toggle('need', tool !== id && !laser && NEED[stage] === id); b.disabled = id === 'laser' && !strays.length;
+  }
+  shopBadge();
+}
+const NEED = { line: 'liner', wipe: 'towel', shade: 'shader' };
+function useTool(id) { tool = id; needle = finger = lock = null; tools2(); }
+// кнопка магазина: сама напоминает о себе, когда есть на что потратить или краска на исходе
+function shopBadge() {
+  const b = $('shopbtn'), next = MACHINES.findIndex((m, i) => !wallet.own[i]), low = wallet.ink[inkN] < 20;
+  b.style.display = stage === 'intro' ? 'none' : 'flex'; $('coins').textContent = wallet.coins;
+  b.classList.toggle('hot', low || (next > 0 && wallet.coins >= MACHINES[next].price)); b.classList.toggle('low', low);
+}
+function pick() { picking = true; $('cont').textContent = t.resume; $('cont').style.display = 'none'; $('start').classList.add('go'); cards(); $('mine').textContent = t.mine; $('pick').style.display = 'flex'; $('ktitle').textContent = t.newTat; $('easy').textContent = t.easy; $('pro').textContent = t.pro; menuText(); }
+function menuText() {
+  $('hpart').textContent = t.hpart; $('hart').textContent = t.stencil; $('hmode').textContent = t.pick; $('start').textContent = t.start;
+  $('mine').innerHTML = ICON.photo; $('mine').append(t.mine); $('store').innerHTML = ICON.bag; $('store').append(t.shop);
+  modeSel(); wallets();
+}
+function modeSel() { $('easy').classList.toggle('sel', !hard); $('pro').classList.toggle('sel', hard); $('mhint').textContent = hard ? t.proHint : t.easyHint; }
+function wallets() { for (const w of document.querySelectorAll('.wallet')) { w.innerHTML = ICON.coin; w.append(String(wallet.coins)); } }
+function choose(v) { reset(); hard = v; picking = false; $('pick').style.display = 'none'; audio(); ac?.resume(); setStage('place'); rollGoal = 0; turn = 0; }
+function placing() {
+  const box = $('place'), on = stage === 'place'; box.style.display = on ? 'flex' : 'none'; if (!on) return;
+  $('lsize').textContent = t.size; $('lang2').textContent = t.angle; $('ink2').textContent = t.go;
+  $('psize').value = Math.round(place.s * 100); $('pang').value = Math.round(place.r * 180 / Math.PI);
+}
+const movePlace = (x, y) => { place.x = Math.max(200, Math.min(CW - 200, x)); place.y = Math.max(150, Math.min(CH - 150, y)); dirty = true; };
+$('psize').oninput = e => { place.s = e.target.value / 100; dirty = true; };
+$('pang').oninput = e => { place.r = e.target.value * Math.PI / 180; dirty = true; };
+$('ink2').onclick = () => { const a = turn; mount(); start(0); introT = 1; turn = 0; rollGoal = uvRoll(D.cx) * .8; roll = a; };
+function setStage(s) {
+  stage = s; pid = null; turning = false; tool = NEED[s] || 'liner'; if (s === 'result') { spin = 0; zoom = 1; panX = panY = 0; } done = 0; finger = needle = null; laser = false; dirty = true;
+  if (s === 'wipe') total = blobs.length || 1;
+  if (s === 'result') { const acc = accuracy(); stars = Math.max(1, (acc > .8 ? 3 : acc > .55 ? 2 : 1) - (calm < 40 ? 1 : 0)); mood = stars > 1 && calm >= 40 ? 'happy' : 'calm'; moodT = 99; starSum += stars; pay = reward(design, stars, (lineQ + shadeQ) / 2, calm, hard); wallet.coins += pay; chime(); }
+  save();
+  hud();
+}
+function finishLine() {
+  lineQ = Math.min(1, done / .9);
+  if (!hard) { ix.globalCompositeOperation = 'destination-over'; ix.drawImage(D.line, 0, 0); ix.globalCompositeOperation = 'source-over'; used.add(inkN); } pts.forEach(p => p.on = true);
+  if (!blobs.length) for (let i = 0; i < pts.length; i += 5) smear(pts[i].x, pts[i].y);
+  setStage('wipe');
+}
+function finishWipe() { blobs = []; fade(.55); sparkle(26); setStage('shade'); }
+function finishShade() {
+  shadeQ = Math.min(1, done / .9);
+  // на последнем куске кладём тень целиком, чтобы не осталось швов
+  used.add(inkN);
+  // тату одним цветом — выравниваем тень целиком; цветную не трогаем
+  if (idx === PARTS.length - 1 && used.size === 1) { sx.clearRect(0, 0, CW, CH); sx.drawImage(shadeAll, 0, 0); } else sx.drawImage(D.shade, 0, 0);
+  if (!hard) { ix.globalCompositeOperation = 'destination-over'; ix.drawImage(D.line, 0, 0); ix.globalCompositeOperation = 'source-over'; }
+  fade(.7); sparkle(34); setStage('result');
+}
+function fade(a) { rx.save(); rx.globalCompositeOperation = 'destination-out'; rx.globalAlpha = a; rx.fillRect(0, 0, CW, CH); rx.restore(); }
+function stepCheat() {
+  if (stage === 'place') $('ink2').click();
+  if (stage === 'intro') setStage('line');
+  done = 1;
+  if (stage === 'line') finishLine(); else if (stage === 'wipe') finishWipe(); else if (stage === 'shade') finishShade();
+}
+function next() {
+  if (stage === 'final') { reset(); return pick(); }
+  if (stage !== 'result') return;
+  if (idx < PARTS.length - 1) { start(idx + 1); hud(); }
+  else { saveWork(); stage = 'final'; pid = null; spin = 0; turn = 0; mood = 'happy'; moodT = 99; rollGoal = 0; hud(); chime(); }
+}
+
+/* ---------- игла и салфетка (точки холста) ---------- */
+function smear(px, py) {
+  const a = Math.random() * TAU, d = 5 + Math.random() * 18;
+  blobs.push({ x: px + Math.cos(a) * d, y: py + Math.sin(a) * d, r: 6 + Math.random() * 14, a: .09 + Math.random() * .17 });
+  if (Math.random() < .5) blot(rx, px, py, 24 + Math.random() * 20, 'rgba(205,40,50,.04)', 'rgba(205,40,50,0)');
+}
+function blot(g, px, py, r, c0, c1) { const gr = g.createRadialGradient(px, py, 0, px, py, r); gr.addColorStop(0, c0); gr.addColorStop(1, c1); g.fillStyle = gr; g.beginPath(); g.arc(px, py, r, 0, TAU); g.fill(); }
+function reveal(g, source, px, py, r, alpha, soft) {
+  st.globalCompositeOperation = 'source-over'; st.clearRect(0, 0, 128, 128);
+  st.drawImage(source, px - 64, py - 64, 128, 128, 0, 0, 128, 128);
+  st.globalCompositeOperation = 'destination-in';
+  blot(st, 64, 64, r, '#000', soft ? '#0000' : '#000');
+  g.globalAlpha = alpha; g.drawImage(stamp, px - 64, py - 64); g.globalAlpha = 1;
+}
+function act(a, b) {
+  const need = NEED[stage]; if (!laser && need && tool !== need) { wrong = now; return; }
+  if (!laser && (stage === 'line' || stage === 'shade') && wallet.ink[inkN] <= 0) return openShop(true);
+  const was = done, at0 = stage;
+  const len = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(len / 6));
+  let prev = a;
+  for (let i = 1; i <= n; i++) {
+    const p = { x: a.x + (b.x - a.x) * i / n, y: a.y + (b.y - a.y) * i / n }, step = len / n;
+    if (laser) {
+      // лазер снимает только лишнее, сам рисунок не трогает; клиенту неприятно
+      st.globalCompositeOperation = 'source-over'; st.clearRect(0, 0, 128, 128); blot(st, 64, 64, 32, '#000', '#000');
+      st.globalCompositeOperation = 'destination-out'; st.drawImage(keep, p.x - 64, p.y - 64, 128, 128, 0, 0, 128, 128);
+      ix.globalCompositeOperation = 'destination-out'; ix.drawImage(stamp, p.x - 64, p.y - 64); ix.globalCompositeOperation = 'source-over';
+      strays = strays.filter(q => { if (Math.hypot(q.x - p.x, q.y - p.y) > 22) return true; bad = Math.max(0, bad - q.len); return false; });
+      blobs = blobs.filter(q => Math.hypot(q.x - p.x, q.y - p.y) > 30);
+      upset(step * .09); if (Math.random() < .08) blot(rx, p.x, p.y, 34, 'rgba(215,40,45,.12)', 'rgba(215,40,45,0)');
+      mood = 'wince'; moodT = .4;
+    } else if (stage === 'line') {
+      // помощь: ведёшь примерно по линии — игла сама ложится на неё; кривых штрихов не бывает
+      if (hard) {
+        // без помощи: чернила ровно там, где прошла игла
+        used.add(inkN); ix.strokeStyle = rgbCss(INKS[inkN][0]); ix.lineWidth = 6; ix.lineCap = 'round'; ix.beginPath(); ix.moveTo(prev.x, prev.y); ix.lineTo(p.x, p.y); ix.stroke();
+        let best = 1e9; around(pg, p.x, p.y, (v, d) => { if (d < best) best = d; if (d < 18) v.on = true; });
+        travel += step; const near = nearest(p.x, p.y);
+        const off = !near || near.d >= 16;
+        if (!off) { if (mood === 'wince' && moodT < .3) mood = 'calm'; } else { mood = 'wince'; moodT = .6; bad += step; upset(step * .06); }
+        // лишнее для лазера — всё, что легло мимо самой линии
+        if (!onDesign(p)) strays.push({ x: p.x, y: p.y, len: off ? step : 0 });
+        lastBlob += step; if (lastBlob > 18) { lastBlob = 0; smear(p.x, p.y); }
+        prev = p; continue;
+      }
+      const q = follow(p, c => { reveal(ix, lineAll, c.x, c.y, machine().r, 1); around(pg, c.x, c.y, (v, d) => { if (d < machine().r + 4) v.on = true; }); used.add(inkN); }), at = q || p;
+      travel += step;
+      if (q) { if (mood === 'wince' && moodT < .3) mood = 'calm'; } else { mood = 'wince'; moodT = .5; bad += step; upset(step * .05); }
+      lastBlob += step;
+      if (q && lastBlob > 18) { lastBlob = 0; smear(at.x, at.y); }
+    } else if (stage === 'wipe') {
+      for (const s of blobs) if (Math.hypot(s.x - p.x, s.y - p.y) < 75) s.a -= .03;
+      rx.globalCompositeOperation = 'destination-out'; blot(rx, p.x, p.y, 70, '#00000010', '#0000'); rx.globalCompositeOperation = 'source-over';
+    } else if (stage === 'shade') {
+      blot(mx, p.x, p.y, 54, '#000a', '#0000');
+      around(cg, p.x, p.y, (q, d) => { if (d < 36) q.on = true; });
+      if (Math.random() < .04) blot(rx, p.x, p.y, 40, 'rgba(205,40,50,.06)', 'rgba(205,40,50,0)');
+    }
+    prev = p;
+  }
+  const part01 = list => list.filter(q => q.on).length / list.length;
+  if (stage === 'line') { done = part01(pts); if (done > (hard ? .9 : .95)) finishLine(); }
+  else if (stage === 'wipe') { blobs = blobs.filter(s => s.a > .04); done = 1 - blobs.length / total; if (done > .88) finishWipe(); }
+  else if (stage === 'shade') { done = part01(cells); if (done > .93) finishShade(); }
+  // чернила уходят по мере заполнения: контур — четверть бутылки, тени — треть
+  if (!laser && at0 === stage && (stage === 'line' || stage === 'shade') && done > was) wallet.ink[inkN] = Math.max(0, wallet.ink[inkN] - (done - was) * (stage === 'line' ? 25 : 35) * machine().eco);
+  inkBadge(); tools2(); early(); dirty = true;
+}
+function sparkle(n) { for (let i = 0; i < n; i++) sparks.push({ x: vw / 2 + (Math.random() - .5) * Math.min(vw, 420) * .8, y: vh / 2 + (Math.random() - .5) * vh * .45, t: Math.random() * -.4 }); }
+
+function paint() {
+  tx.globalCompositeOperation = 'source-over'; tx.globalAlpha = 1; tx.fillStyle = '#fff'; tx.fillRect(0, 0, CW, CH);
+  tx.drawImage(redC, 0, 0);
+  if (stage === 'place') { tx.globalAlpha = .9; placed(tx, ghost); tx.globalAlpha = 1; }
+  if (stage === 'intro' || stage === 'line') { tx.globalAlpha = stage === 'intro' ? Math.min(1, introT) : 1; tx.drawImage(D.stencil, 0, 0); tx.globalAlpha = 1; }
+  // ещё не набитые куски трафарета виднеются бледно
+  if (stage !== 'final' && stage !== 'result') for (let i = idx + 1; i < PARTS.length; i++) { const P = PARTS[i]; P.line ??= cut(lineAll, P); P.stencil ??= recolor(P.line, '#2a22e0', 1); tx.globalAlpha = .28; tx.drawImage(P.stencil, 0, 0); tx.globalAlpha = 1; }
+  tx.globalCompositeOperation = 'multiply';
+  tx.globalAlpha = .94; tx.drawImage(shade, 0, 0); tx.drawImage(ink, 0, 0); tx.globalAlpha = 1;
+  tx.globalCompositeOperation = 'source-over';
+  if (stage === 'shade') {
+    wx.globalCompositeOperation = 'source-over'; wx.clearRect(0, 0, CW, CH); wx.drawImage(D.tint, 0, 0); wx.globalCompositeOperation = 'destination-out'; wx.drawImage(mask, 0, 0); tx.drawImage(wet, 0, 0);
+    wetShade(); tx.globalCompositeOperation = 'multiply'; tx.drawImage(wet, 0, 0); tx.drawImage(ink, 0, 0); tx.globalCompositeOperation = 'source-over';
+  }
+  if (stage === 'line' && done > .7 && Math.sin(now * 7) > 0) { tx.fillStyle = '#18a8ff'; for (const q of pts) if (!q.on) { tx.beginPath(); tx.arc(q.x, q.y, 5, 0, TAU); tx.fill(); } }
+  for (const b of blobs) blot(tx, b.x, b.y, b.r, `rgba(14,20,28,${b.a})`, 'rgba(14,20,28,0)');
+  // край холста обязан быть белым: всё за развёрткой берёт цвет с него
+  tx.strokeStyle = '#fff'; tx.lineWidth = 8; tx.strokeRect(0, 0, CW, CH);
+  map.needsUpdate = true; dirty = false;
+}
+
+/* ---------- звук (синтез, временный) ---------- */
+let ac, buzz, rub, moved = 0;
+function audio() {
+  if (ac || !soundOn) return;
+  ac = new AudioContext();
+  const g = ac.createGain(), f = ac.createBiquadFilter(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 1300; f.connect(g).connect(ac.destination);
+  const os = [['sawtooth', 96], ['square', 193]].map(([type, hz]) => { const o = ac.createOscillator(); o.type = type; o.frequency.value = hz; o.connect(f); o.start(); return o; });
+  const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 31; lg.gain.value = 9; lfo.connect(lg).connect(os[0].frequency); lfo.start();
+  buzz = { g, os };
+  const b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), rg = ac.createGain(); src.buffer = b; src.loop = true; bp.type = 'bandpass'; bp.frequency.value = 900; rg.gain.value = 0;
+  src.connect(bp).connect(rg).connect(ac.destination); src.start(); rub = rg;
+}
+function mix() {
+  if (!ac) return;
+  const on = finger && !paused && soundOn;
+  buzz.g.gain.setTargetAtTime(on && (laser || stage === 'line' || stage === 'shade') ? .06 : 0, ac.currentTime, .02);
+  buzz.os[0].frequency.setTargetAtTime(laser ? 420 + 200 * (Math.sin(now * 60) > 0) : mood === 'wince' ? 122 : stage === 'shade' ? 82 : 96, ac.currentTime, .05);
+  rub.gain.setTargetAtTime(on && !laser && stage === 'wipe' ? Math.min(.25, moved * .03) : 0, ac.currentTime, .04);
+  moved *= .7;
+}
+function chime() {
+  if (!ac || !soundOn) return;
+  [523, 659, 784].forEach((hz, i) => { const o = ac.createOscillator(), g = ac.createGain(), at = ac.currentTime + i * .09; o.frequency.value = hz;
+    g.gain.setValueAtTime(.12, at); g.gain.exponentialRampToValueAtTime(.001, at + .5); o.connect(g).connect(ac.destination); o.start(at); o.stop(at + .5); });
+}
+
+/* ---------- ввод ---------- */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function hit(px, py) {
+  ndc.set(px / vw * 2 - 1, 1 - py / vh * 2); ray.setFromCamera(ndc, camera);
+  const h = ray.intersectObject(armMesh, false)[0];
+  if (!h || h.uv.x < -.9) return null; // ладонь и бока плоских частей: тут не бьём
+  return { x: h.uv.x * CW, y: (1 - h.uv.y) * CH, w: h.point.clone(), n: h.face.normal.clone().applyQuaternion(armG.quaternion), local: armMesh.worldToLocal(h.point.clone()) };
+}
+// на телефоне игла выше пальца, чтобы палец не закрывал линию
+const tipOf = e => hit(e.clientX, e.clientY - (e.pointerType === 'touch' || Q.get('touch') === '1' ? 60 : 0));
+const working = () => stage === 'line' || stage === 'wipe' || stage === 'shade';
+let grab = null, mouse = null, lastY = 0, pid = null, lastX = 0, turning = false;
+let zoom = 1, panX = 0, panY = 0;
+const clampPan = () => { const k = 1 - 1 / zoom; panX = Math.max(-.6 * k, Math.min(.6 * k, panX)); panY = Math.max(-1 * k, Math.min(1 * k, panY)); };
+// приближение к точке экрана: то, что под курсором, остаётся на месте
+function zoomTo(z, px = vw / 2, py = vh / 2) {
+  const was = zoom; zoom = Math.max(1, Math.min(2.8, z));
+  const H = Math.max(view.h, view.w / camera.aspect), d = H * (1 / was - 1 / zoom);
+  panX += (px / vw - .5) * d * camera.aspect; panY += (.5 - py / vh) * d; clampPan();
+}
+const spinBy = dx => { if (working() || stage === 'place') turn += dx * .01; else spin += dx * .01; }; // полный оборот, без ограничений
+const move = p => { if (!p) return; const from = finger && Math.hypot(p.x - finger.x, p.y - finger.y) < 220 ? finger : p; if (finger) moved += Math.hypot(p.x - finger.x, p.y - finger.y) / 12; finger = needle = p; act(from, p); if (!working()) return; finger = needle = p; };
+hud2.onpointerdown = e => {
+  audio(); ac?.resume();
+  mouse = e.pointerType === 'mouse' ? [e.clientX, e.clientY] : null;
+  if (paused || pid !== null) return;
+  pid = e.pointerId; lastX = e.clientX; lastY = e.clientY; try { hud2.setPointerCapture(pid); } catch {}
+  // мимо руки или правой кнопкой — крутим, по коже — работаем
+  turning = working() && (e.button === 2 || (!tipOf(e) && !hit(e.clientX, e.clientY)));
+  if (working() && !turning) move(tipOf(e));
+  if (stage === 'place') { const h = e.button !== 2 && hit(e.clientX, e.clientY); turning = !h; grab = h && { x: place.x - h.x, y: place.y - h.y }; }
+};
+// мышь без нажатия: инструмент парит за курсором
+const front = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+function hover(px, py) {
+  const h = hit(px, py);
+  if (h) return h;
+  front.constant = -meta.R; // hit() уже направил луч
+  const w = ray.ray.intersectPlane(front, new THREE.Vector3());
+  return w && { w, n: new THREE.Vector3(0, 0, 1), local: armMesh.worldToLocal(w.clone()) };
+}
+hud2.onpointermove = e => {
+  if (paused) return;
+  mouse = e.pointerType === 'mouse' ? [e.clientX, e.clientY] : null;
+  if (pid === null) return;
+  if (e.pointerId !== pid) return;
+  if (turning || stage === 'final' || stage === 'result') { spinBy(e.clientX - lastX); if (zoom > 1) { panY += (e.clientY - lastY) / vh * view.h / zoom; clampPan(); } lastX = e.clientX; lastY = e.clientY; return; }
+  if (stage === 'place') { const h = hit(e.clientX, e.clientY); if (h && grab) movePlace(h.x + grab.x, h.y + grab.y); return; }
+  if (!working()) return;
+  const was = stage; move(tipOf(e));
+  if (finger && was !== 'wipe' && now - (hud2.v || 0) > .09) { hud2.v = now; navigator.vibrate?.(12); }
+};
+hud2.onpointerup = hud2.onpointercancel = e => { if (e.pointerId === pid) { pid = null; finger = lock = null; if (mood === 'wince') moodT = .4; } };
+
+hud2.oncontextmenu = e => e.preventDefault();
+addEventListener('wheel', e => { if (!paused && !picking && $('gal').style.display !== 'flex') zoomTo(zoom * Math.exp(-e.deltaY * .0015), e.clientX, e.clientY); }, { passive: true });
+{ const b = $('zoom'); let last = null;
+  b.onpointerdown = e => { last = e.clientX; try { b.setPointerCapture(e.pointerId); } catch {} };
+  b.onpointermove = e => { if (last === null || paused) return; zoomTo(zoom * Math.exp((e.clientX - last) * .012)); last = e.clientX; };
+  b.onpointerup = b.onpointercancel = () => { last = null; }; }
+{ const b = $('turn'); let last = null;
+  b.onpointerdown = e => { last = e.clientX; try { b.setPointerCapture(e.pointerId); } catch {} };
+  b.onpointermove = e => { if (last === null || paused) return; spinBy((e.clientX - last) * 1.8); last = e.clientX; };
+  b.onpointerup = b.onpointercancel = () => { last = null; }; }
+$('ready').onclick = () => { if (stage === 'line') finishLine(); else if (stage === 'shade') finishShade(); };
+function tuning() {
+  const box = $('tune'); box.style.display = 'block';
+  const rows = [['dent', 0, 300], ['wide', 40, 200], ['pull', 30, 160]].map(([k, lo, hi], i) => {
+    const l = document.createElement('label'), r = document.createElement('input'), text = () => t.knobs[i] + ': ' + tune[k] + '%';
+    const cap = document.createTextNode(''); Object.assign(r, { type: 'range', min: lo, max: hi, step: 5, value: tune[k] });
+    r.oninput = () => { tune[k] = +r.value; cap.textContent = text(); press.uWide.value = .0045 * (tune.wide / 100) ** 2; try { localStorage.setItem('tattoo-game.tune', JSON.stringify(tune)); } catch {} };
+    cap.textContent = text(); l.append(cap, r); return l;
+  });
+  const btn = (text, go) => { const b = document.createElement('button'); b.textContent = text; b.onclick = go; return b; };
+  box.replaceChildren(...rows, btn(t.reset, () => { Object.assign(tune, TUNE_DEF); press.uWide.value = .0045; try { localStorage.removeItem('tattoo-game.tune'); } catch {} tuning(); }), btn(t.close, () => box.style.display = 'none'));
+}
+$('bal').onclick = () => { setPause(false); tuning(); };
+$('color').onclick = () => { for (let k = 1; k < INKS.length; k++) { const n = (inkN + k) % INKS.length; if (wallet.ink[n] > 0) return setInk(n); } openShop(); };
+$('store').onclick = () => openShop();
+$('close').onclick = closeShop;
+$('mine').onclick = gallery;
+$('back').onclick = () => $('gal').style.display = 'none';
+for (const b of $('bar').querySelectorAll('[data-tool]')) { b.insertAdjacentHTML('afterbegin', ICON[b.dataset.tool]); b.onclick = () => useTool(b.dataset.tool); }
+$('shopbtn').insertAdjacentHTML('afterbegin', ICON.bag); $('shopbtn').onclick = () => openShop();
+$('home').innerHTML = ICON.home; $('home').onclick = openMenu; $('tomenu').onclick = openMenu;
+$('cont').onclick = () => { picking = false; $('pick').style.display = 'none'; };
+function setPause(v) {
+  paused = v; finger = null; pid = null; $('pause').style.display = v ? 'flex' : 'none';
+  if (v) ac?.suspend(); else ac?.resume();
+  $('ptitle').textContent = t.pause; $('snd').textContent = soundOn ? t.on : t.off; $('lang').textContent = t.lang; $('bal').textContent = t.balance; $('tomenu').textContent = t.toMenu; $('mode').textContent = hard ? t.pro : t.easy; $('again').textContent = t.again; $('resume').textContent = t.resume;
+}
+$('pb').onclick = () => setPause(true);
+$('resume').onclick = () => setPause(false);
+$('snd').onclick = () => { soundOn = !soundOn; audio(); setPause(true); };
+$('lang').onclick = () => { lang = lang === 'ru' ? 'en' : 'ru'; t = TXT[lang]; hud(); setPause(true); };
+$('again').onclick = () => { reset(); pick(); };
+$('easy').onclick = () => { hard = false; modeSel(); };
+$('pro').onclick = () => { hard = true; modeSel(); };
+$('start').onclick = () => choose(hard);
+$('mode').onclick = () => { hard = !hard; setPause(true); };
+$('next').onclick = next;
+$('tryon').onclick = () => location.href = 'tryon.html';
+document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); setPause(true); } });
+
+function size() {
+  vw = innerWidth; vh = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
+  hud2.width = vw * dpr; hud2.height = vh * dpr;
+  renderer.setPixelRatio(dpr); renderer.setSize(vw, vh, false); camera.aspect = vw / vh; camera.updateProjectionMatrix();
+}
+addEventListener('resize', size); size();
+
+/* ---------- экранные подсказки ---------- */
+function face(px, py) {
+  x.save(); x.translate(px, py);
+  x.fillStyle = '#e9b48f'; x.beginPath(); x.arc(0, 0, 30, 0, TAU); x.fill();
+  x.fillStyle = '#3a2a4d'; x.beginPath(); x.arc(0, -4, 31, Math.PI * 1.02, Math.PI * 1.98); x.quadraticCurveTo(4, -18, -30, -4); x.fill();
+  x.strokeStyle = x.fillStyle = '#2a1c1c'; x.lineWidth = 3; x.lineCap = 'round';
+  for (const s of [-1, 1]) {
+    x.beginPath();
+    if (mood === 'wince') { x.moveTo(s * 16, -4); x.lineTo(s * 8, 1); x.lineTo(s * 16, 6); x.stroke(); }
+    else if (mood === 'happy') { x.arc(s * 11, 3, 5, Math.PI, TAU); x.stroke(); }
+    else { x.arc(s * 11, 1, 3.2, 0, TAU); x.fill(); }
+  }
+  x.beginPath();
+  if (mood === 'happy') { x.arc(0, 9, 10, 0, Math.PI); x.fill(); }
+  else if (mood === 'wince' || calm < 40) { x.moveTo(-9, 17); x.quadraticCurveTo(0, 9, 9, 17); x.stroke(); }
+  else { x.moveTo(-6, 14); x.quadraticCurveTo(0, 17, 6, 14); x.stroke(); }
+  x.restore();
+}
+function text(s, px, py, size, color = '#fff') { x.font = `700 ${size}px system-ui`; x.textAlign = 'center'; x.lineWidth = 4; x.strokeStyle = '#000a'; x.strokeText(s, px, py); x.fillStyle = color; x.fillText(s, px, py); }
+
+/* ---------- кадр ---------- */
+const UP = new THREE.Vector3(0, 1, 0), OUT = new THREE.Vector3(0, 0, 1), axis = new THREE.Vector3();
+function tools() {
+  const show = working() && !paused || (working() && needle);
+  gun.visible = !!show && !laser && tool !== 'towel'; towel.visible = !!show && tool === 'towel'; zap.visible = !!show && laser;
+  press.uDepth.value = 0;
+  if (!show) return;
+  let p = (mouse && hover(...mouse)) || (needle && hit3(needle));
+  if (!p) { const q = laser ? strays[0] : stage === 'line' ? pts.find(v => !v.on) : stage === 'shade' ? cells.find(v => !v.on) : blobs[0]; p = rest(q); }
+  const j = finger && !laser && stage !== 'wipe' ? .006 : 0, lift = finger ? 0 : .12, up = camera.position.clone().sub(p.w).normalize();
+  if (zap.visible) {
+    zap.position.copy(p.w).addScaledVector(up, lift);
+    axis.copy(p.n).multiplyScalar(.45).add({ x: .66, y: -.55, z: .25 }).normalize(); zap.quaternion.setFromUnitVectors(UP, axis);
+    spot.scale.setScalar(finger ? 1.4 + Math.random() * 1.2 : .01);
+  } else if (gun.visible) {
+    gun.position.copy(p.w).addScaledVector(up, lift).add(axis.set((Math.random() - .5) * j, (Math.random() - .5) * j, 0));
+    axis.copy(p.n).multiplyScalar(.3).add({ x: .72, y: -.6, z: .28 }).normalize();
+    gun.quaternion.setFromUnitVectors(UP, axis);
+    needleM.scale.set(tool === 'shader' ? 4 : 1, 1, tool === 'shader' ? 1.5 : 1);
+    if (finger) { press.uPress.value.copy(p.local); press.uDepth.value = (DENT + Math.random() * DENT * .25) * tune.dent / 100; }
+  } else {
+    towel.position.copy(p.w).addScaledVector(up, lift + .012);
+    towel.quaternion.setFromUnitVectors(OUT, p.n); towel.rotateZ(-.3);
+    if (finger) { press.uPress.value.copy(p.local); press.uDepth.value = DENT * 1.3 * tune.dent / 100; }
+  }
+}
+const hit3 = p => p.w ? p : null;
+// куда положить инструмент, пока палец не на экране: луч к точке холста
+const rv = new THREE.Vector3();
+function rest(q) {
+  const y = worldY(q ? q.y : D.cy), a = q ? (q.x / CW - .5) * TAU * meta.span : -uvRoll(D.cx), r = meta.R * 1.02;
+  const k = Math.max(0, meta.axis.y.findIndex(v => v >= y));
+  const dir = meta.flat ? 0 : a;
+  const local = new THREE.Vector3(meta.flat ? meta.cx + ((q ? q.x : D.cx) / CW - .5) * TAU * meta.R * meta.span : meta.axis.x[k] + r * Math.sin(a), y, meta.axis.z[k] + r * Math.cos(dir));
+  const w = armMesh.localToWorld(local.clone()), n = rv.set(Math.sin(dir), 0, Math.cos(dir)).applyQuaternion(armG.quaternion).clone();
+  // точку опускаем на настоящую поверхность: луч снаружи к оси
+  ray.set(w.clone().addScaledVector(n, 1), n.clone().negate());
+  const h = ray.intersectObject(armMesh, false)[0];
+  return h ? { w: h.point, n, local: armMesh.worldToLocal(h.point.clone()) } : { w, n, local };
+}
+function frame(ms) {
+  const dt = Math.min(.05, ms / 1000 - now || 0); now = ms / 1000;
+  if (!paused) {
+    if (stage === 'intro' && !picking) { introT += dt; dirty = true; if (introT > 1.1) setStage('line'); }
+    if (moodT > 0 && (moodT -= dt) <= 0 && mood === 'wince') mood = 'calm';
+    // долго без перерыва — клиент устаёт; в паузах приходит в себя
+    if (working() && finger && stage !== 'wipe' && !turning) { busy += dt; if (busy > 4) upset(dt * 6); }
+    else { busy = Math.max(0, busy - dt * 4); if (!finger && working()) calm = Math.min(100, calm + dt * 5); }
+    const k = 1 - Math.exp(-dt * 5);
+    const goal = stage === 'final' ? (bodyN ? { x: 0, y: (meta.top + Math.max(meta.bottom, meta.y0 - .8)) / 2, h: (meta.top - Math.max(meta.bottom, meta.y0 - .8)) * 1.1, w: 1.7 } : { x: 0, y: 2.5, h: 5.2, w: 1.7 }) : stage === 'result' ? { x: 0, y: worldY(place.y), h: 2.5, w: 1.25 }
+      : stage === 'place' ? { x: 0, y: worldY(CH / 2) - .15, h: 2.3, w: 1.05 }
+      : { x: 0, y: worldY(D.cy) - .08, h: 1.75, w: .92 };
+    if (stage !== 'final') { goal.h *= FAR[bodyN]; goal.w *= FAR[bodyN]; }
+    for (const p in view) view[p] += (goal[p] - view[p]) * k;
+    const sway = stage === 'result' || stage === 'final' ? Math.sin(now * .7) * .2 : 0;
+    roll += ((stage === 'result' || stage === 'final' ? sway + spin : rollGoal + turn) - roll) * (finger ? 0 : turning && pid !== null ? 1 : k);
+    for (const s of sparks) s.t += dt;
+    sparks = sparks.filter(s => s.t < .7);
+  }
+  const tan = Math.tan(camera.fov * Math.PI / 360), dist = Math.max(view.h, view.w / camera.aspect) / (2 * tan);
+  camera.position.set(view.x + panX, view.y + panY, dist / zoom + meta.R); camera.lookAt(view.x + panX, view.y + panY, meta.R);
+  armG.rotation.y = roll; armG.updateMatrixWorld(true); camera.updateMatrixWorld();
+  if (dirty || (stage === 'line' && done > .7)) paint();
+  tools(); mix();
+  renderer.render(scene, camera);
+
+  x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, vw, vh);
+  for (const s of sparks) if (s.t > 0) { const r = 10 * Math.sin(s.t / .7 * Math.PI); x.strokeStyle = '#fff6b0'; x.lineWidth = 2; x.beginPath(); x.moveTo(s.x - r, s.y); x.lineTo(s.x + r, s.y); x.moveTo(s.x, s.y - r); x.lineTo(s.x, s.y + r); x.stroke(); }
+  face(46, 50);
+  x.fillStyle = '#ffffff2e'; x.beginPath(); x.roundRect(16, 88, 60, 9, 4.5); x.fill();
+  x.fillStyle = calm > 66 ? '#2fbf6b' : calm > 39 ? '#ffcb3d' : '#e0443f'; x.beginPath(); x.roundRect(16, 88, Math.max(9, .6 * calm), 9, 4.5); x.fill();
+  const step = stage === 'wipe' ? 1 : stage === 'shade' ? 2 : stage === 'result' || stage === 'final' ? 3 : 0;
+  for (let i = 0; i < 3; i++) { x.fillStyle = i < step ? '#2fbf6b' : i === step ? '#fff' : '#ffffff44'; x.beginPath(); x.arc(vw / 2 - 22 + i * 22, 30, 6, 0, TAU); x.fill(); }
+  if (working() || stage === 'intro' || stage === 'place') {
+    text(t[stage === 'intro' ? 'line' : stage], vw / 2, 66, 22);
+    x.fillStyle = '#ffffff33'; x.beginPath(); x.roundRect(vw / 2 - 80, 78, 160, 8, 4); x.fill();
+    x.fillStyle = '#2fbf6b'; x.beginPath(); x.roundRect(vw / 2 - 80, 78, Math.max(8, 160 * Math.min(1, done)), 8, 4); x.fill();
+    if (calm < 40) text(t.rest, vw / 2, 108, Math.min(16, vw / 23), '#ff9d95');
+    const low = working() ? 128 : vh - 24, miss = working() && !laser && tool !== NEED[stage];
+    if (miss) text(t.pickTool[NEED[stage]], vw / 2, low, Math.min(18, vw / 21), '#ffcb3d');
+    else if (!finger) text(t['hint' + (stage === 'intro' ? 'Line' : stage[0].toUpperCase() + stage.slice(1))], vw / 2, low, Math.min(15, vw / 26));
+  }
+  if (stage === 'result') {
+    for (let i = 0; i < 3; i++) { x.save(); x.translate(vw / 2 - 52 + i * 52, 120); x.fillStyle = i < stars ? '#ffcb3d' : '#ffffff33'; x.beginPath();
+      for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, r = k % 2 ? 10 : 23; x.lineTo(r * Math.cos(a), r * Math.sin(a)); } x.fill(); x.restore(); }
+    text(t.r[stars - 1], vw / 2, 178, 21);
+    text('+' + pay + ' · ' + t.coins + ' ' + wallet.coins, vw / 2, 232, 18, '#ffcb3d');
+    if (calm < 40) text(t.tired, vw / 2, 204, 15, '#ff9d95');
+  }
+  if (stage === 'final') { text('+' + pay + ' · ' + t.coins + ' ' + wallet.coins, vw / 2, 144, 17, '#ffcb3d'); text(t.done, vw / 2, 90, 28); text(t.spin, vw / 2, 118, 14, '#ffffffbb'); }
+  requestAnimationFrame(frame);
+}
+
+const OWN = DESIGNS.length;
+setDesign(Math.max(0, Math.min(DESIGNS.length - 1, +Q.get('design') || 0)));
+reset();
+if (Q.get('debug') !== '1' || !(Q.get('scene') || Q.get('cheat'))) pick();
+requestAnimationFrame(frame);
+document.documentElement.dataset.readyMs = Math.round(performance.now());
+
+/* ---------- карта проверки (только ?debug=1) ---------- */
+if (Q.get('debug') === '1') {
+  const jump = s => {
+    $('gal').style.display = 'none'; $('shop').style.display = 'none'; wallet.ink[inkN] = 100; reset(); choose(hard); setStage('line');
+    if (s === 'place') { reset(); choose(hard); }
+    if (PART_NAMES.includes(s)) { setPart(PART_NAMES.indexOf(s)); setDesign(design); reset(); choose(hard); }
+    if (s === 'menu') openMenu();
+    if (s === 'wipe') finishLine();
+    if (s === 'shade') { finishLine(); finishWipe(); }
+    if (s === 'result') { stepCheat(); stepCheat(); stepCheat(); }
+    if (s === 'final') cheats.all();
+    if (s === 'pause') setPause(true);
+    $('tune').style.display = 'none'; if (s === 'tune') tuning();
+    if (s === 'shop') openShop();
+    if (s === 'dry') cheats.dry();
+    else $('shop').style.display = s === 'shop' ? 'flex' : 'none';
+    if (s === 'pick') { reset(); pick(); }
+    if (s === 'works') { reset(); pick(); gallery(); }
+    if (s === 'laser') { hard = true; cheats.mess(); useTool('laser'); }
+    if (s === 'tired') cheats.tired();
+  };
+  const cheats = {
+    mess: () => { if (stage === 'intro') setStage('line'); hard = true; const c = PARTS[0]; act({ x: c.cx - 250, y: c.cy - 40 }, { x: c.cx + 250, y: c.cy + 110 }); hud(); return 'Лишние линии нарисованы'; },
+    tired: () => { calm = 22; return 'Клиент устал'; },
+    money: () => { wallet.coins += 500; save(); return '+500 монет'; },
+    dry: () => { wallet.ink.fill(0); wallet.coins = Math.max(wallet.coins, 60); openShop(true); return 'Чернила кончились'; },
+    step: () => { stepCheat(); return 'Шаг пройден'; },
+    all: () => { for (let i = 0; i < 30 && stage !== 'final'; i++) { if (stage === 'result') next(); else stepCheat(); } return 'Тату готова'; }
+  };
+  const scenes = ['leg', 'shoulder', 'back', 'hand', 'menu', 'line', 'wipe', 'shade', 'result', 'final', 'pause', 'laser', 'tired', 'pick', 'works', 'shop', 'dry', 'tune', 'place'];
+  window.__karta = { run: id => cheats[id]?.() || '', scene: s => scenes.includes(s) && (jump(s), true), scenes, cheats: Object.keys(cheats) };
+  if (Q.get('scene')) window.__karta.scene(Q.get('scene'));
+  (Q.get('cheat') || '').split(',').filter(Boolean).forEach(c => window.__karta.run(c));
+  // точка холста -> точка экрана, для проверки скриптом
+  const screenOf = q => { const p = rest(q).w.clone().project(camera); return { x: (p.x + 1) / 2 * vw, y: (1 - p.y) / 2 * vh }; };
+  window.dbg = { get stage() { return stage; }, get done() { return done; }, get pts() { return pts; }, get cells() { return cells; }, get blobs() { return blobs; }, get acc() { return accuracy(); }, get calm() { return calm; }, get turn() { return turn; }, get zoom() { return zoom; }, get tool() { return tool; }, addOwn, place, get tip() { const v = gun.position.clone().project(camera); return { x: Math.round((v.x + 1) / 2 * vw), y: Math.round((1 - v.y) / 2 * vh) }; }, wallet, get lock() { return lock; }, get roll() { return roll; }, get strays() { return strays; }, get ink() { return ink; }, act, hit, screenOf };
+}
+</script>
+</body>
+</html>

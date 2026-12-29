@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+<script src="./adapter.js" data-ready="#boot.done"></script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#2E9BFF" />
+    <title>Cat on a Ball</title>
+    <link rel="icon" href="data:," />
+    <link rel="preload" href="./ui/glossy/fonts/LilitaOne.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="stylesheet" href="./ui/glossy/crazyblox-glossy.css" />
+    <script type="module" crossorigin src="./assets/index-D_zi0UDq.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-B5V_GOVV.css">
+  </head>
+  <body>
+    <div id="boot" aria-label="Loading"><div class="boot-ball"><i></i></div><div class="boot-bar"><i id="boot-fill"></i></div><div class="boot-name">Cat on a Ball</div></div>
+    <div id="app">
+      <canvas id="game" aria-label="Game"></canvas>
+      <div id="speed-lines"></div>
+      <div id="flash"></div>
+      <div id="float-layer"></div>
+
+      <div id="hud" hidden>
+        <div class="hud-top">
+          <div class="hud-left">
+            <div class="chip-s"><img src="./ui/glossy/coin.svg" alt="" /><b id="hud-coins">0</b></div>
+            <div class="chip-s fish-chip"><i class="fish-ico"></i><b id="hud-fish">0/3</b></div>
+          </div>
+          <div class="hud-mid">
+            <div class="lvl-chip t" id="hud-level">LEVEL 1</div>
+            <div class="prog"><i id="hud-prog"></i><b id="hud-prog-ball"></b><span class="prog-flag"></span></div>
+          </div>
+          <div class="hud-right"></div>
+        </div>
+        <div class="panic" id="panic">
+          <div class="panic-face" id="panic-face"><i class="ear l"></i><i class="ear r"></i><i class="eye l"></i><i class="eye r"></i></div>
+          <div class="panic-bar"><i id="panic-fill"></i></div>
+        </div>
+      </div>
+      <div id="steer-hint" class="steer-hint" hidden><img src="./ui/glossy/hand.svg" alt="" /><b class="t" id="lbl-steer">DRAG TO STEER</b></div>
+      <div id="banner" class="banner t" hidden></div>
+
+      <div id="overlay-start" class="overlay start">
+        <div class="start-top">
+          <div class="pill chip-s big-coins"><img src="./ui/glossy/coin.svg" alt="" /><b id="start-coins">0</b></div>
+        </div>
+        <div class="start-bottom">
+          <div class="lvl-chip t big" id="start-level">LEVEL 1</div>
+          <p class="tip t-thin" id="tip-start">Drag to steer. Don't drop the cat!</p>
+          <button id="btn-play" class="btn big green pulse play-btn" type="button"><img src="./ui/glossy/play.svg" alt="" /><span id="lbl-play">PLAY</span></button>
+        </div>
+      </div>
+
+      <div id="overlay-fail" class="overlay result fail" hidden>
+        <div class="res-top"><div class="rib red"><span class="face" id="fail-title">MEOW!</span></div></div>
+        <div class="res-card panel">
+          <div class="fail-prog"><span id="lbl-progress">Progress</span><div class="prog big"><i id="fail-prog"></i></div><b id="fail-pct">0%</b></div>
+          <button id="btn-catch" class="btn big orange catch-btn" type="button"><img src="./ui/glossy/video.svg" alt="" /><span id="lbl-catch">CATCH THE CAT</span></button>
+          <div class="fail-row">
+            <button id="btn-fail-menu" class="btn blue" type="button"><img src="./ui/glossy/home.svg" alt="" /><span id="lbl-fail-menu">MENU</span></button>
+            <button id="btn-retry" class="btn green" type="button"><img src="./ui/glossy/retry.svg" alt="" /><span id="lbl-retry">RETRY</span></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="overlay-win" class="overlay result win" hidden>
+        <div class="res-top"><div class="rib green"><span class="face" id="win-title">LEVEL COMPLETE!</span></div></div>
+        <div class="res-card panel">
+          <div class="stars" id="win-stars"><i class="fish-star"></i><i class="fish-star"></i><i class="fish-star"></i></div>
+          <div class="win-mul t" id="win-mul">×1</div>
+          <div class="res-total"><img src="./ui/glossy/coin.svg" alt="" /><b id="win-coins" class="t">+0</b></div>
+          <button id="btn-x3" class="btn purple x3-btn" type="button"><img src="./ui/glossy/video.svg" alt="" /><span id="lbl-x3">×3 COINS</span></button>
+          <button id="btn-next" class="btn big green again-btn" type="button"><img src="./ui/glossy/play.svg" alt="" /><span id="lbl-next">NEXT</span></button>
+        </div>
+      </div>
+
+      <button id="btn-settings" class="btn sq blue btn-settings" type="button" aria-label="Pause"><i class="pause-ico"></i></button>
+      <div id="overlay-settings" class="overlay modal" hidden>
+        <div class="modal-card panel">
+          <div class="modal-head"><div class="rib blue" id="pause-title"><span class="face" id="lbl-settings">PAUSE</span></div></div>
+          <div class="set-row"><span id="lbl-set-sound">Sound</span>
+            <button id="set-sound" class="btn sm" type="button"><img id="set-sound-ico" src="./ui/glossy/sound.svg" alt="" /><span id="set-sound-lbl">ON</span></button></div>
+          <div class="set-row"><span id="lbl-set-music">Music</span>
+            <button id="set-music" class="btn sm" type="button"><img id="set-music-ico" src="./ui/glossy/sound.svg" alt="" /><span id="set-music-lbl">ON</span></button></div>
+          <div class="set-row"><span id="lbl-set-lang">Language</span>
+            <div class="seg"><button id="set-ru" class="btn sm" type="button"><span>RU</span></button><button id="set-en" class="btn sm" type="button"><span>EN</span></button></div></div>
+          <div class="set-row sens-row"><span id="lbl-set-sens">Steering</span>
+            <div class="seg"><button id="set-sens-soft" class="btn sm" type="button"><span id="lbl-sens-soft">SOFT</span></button><button id="set-sens-normal" class="btn sm" type="button"><span id="lbl-sens-normal">NORM</span></button><button id="set-sens-sharp" class="btn sm" type="button"><span id="lbl-sens-sharp">SHARP</span></button></div></div>
+          <div id="ad-test" class="ad-test" hidden>
+            <button id="btn-test-rewarded" class="btn sm orange" type="button"><span>Rewarded</span></button>
+            <button id="btn-test-inter" class="btn sm orange" type="button"><span>Interstitial</span></button>
+          </div>
+          <div class="pause-buttons">
+            <button id="btn-pause-menu" class="btn blue" type="button"><img src="./ui/glossy/home.svg" alt="" /><span id="lbl-to-menu">MENU</span></button>
+            <button id="btn-resume" class="btn green" type="button"><img src="./ui/glossy/play.svg" alt="" /><span id="lbl-resume">CONTINUE</span></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="debug-panel" hidden>
+        <div class="dbg-row"><b>DEBUG</b> <span id="dbg-fps">-</span> <span id="dbg-state">-</span>
+          <button id="dbg-min" type="button">_</button></div>
+        <div class="dbg-row" id="dbg-info"></div>
+        <div class="dbg-row">
+          <button id="dbg-auto" type="button">Auto: off</button>
+          <button id="dbg-god" type="button">Calm cat: off</button>
+          <button id="dbg-catfall" type="button">Drop cat</button>
+          <button id="dbg-win" type="button">Win</button>
+          <select id="dbg-level"></select>
+        </div>
+        <div class="dbg-sliders" id="dbg-sliders"></div>
+      </div>
+    </div>
+  </body>
+</html>

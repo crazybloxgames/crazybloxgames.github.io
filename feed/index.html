@@ -14,10 +14,15 @@
 <link rel="stylesheet" href="feed.css">
 </head>
 <body>
+<div id="wall" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <main id="feed" tabindex="-1"><div id="posts"></div></main>
 <section id="grid" hidden></section>
-<nav id="tabs"><button id="tabFeed"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="m10.500 9 4 3-4 3z"/></svg></button><button id="tabGrid"><svg viewBox="0 0 24 24"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z"/></svg></button></nav>
-<nav id="nav"><button id="up"><svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg></button><button id="down"><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></button></nav>
+<header id="bar">
+<a id="home" href="../"><img src="logo.webp" alt="" width="38" height="38"><b>CrazyBlox</b></a>
+<div id="player"><button id="prev"><svg viewBox="0 0 24 24"><path d="M18 6.500v11L9.500 12z"/><path d="M6.500 6.500v11"/></svg></button><button id="pp"><span class="i-play"><svg viewBox="0 0 24 24"><path d="M8.500 6v12l9.500-6z"/></svg></span><span class="i-pause"><svg viewBox="0 0 24 24"><path d="M8.500 6.500v11M15.500 6.500v11"/></svg></span></button><button id="nextT"><svg viewBox="0 0 24 24"><path d="M6 6.500v11l8.500-5.500z"/><path d="M17.500 6.500v11"/></svg></button><span id="track"><i class="eq"><u></u><u></u><u></u></i><em></em></span></div>
+<nav id="tabs"><button id="tabFeed"><svg viewBox="0 0 24 24"><rect x="5" y="3.500" width="14" height="11" rx="2"/><path d="M5.500 19.500h13"/></svg></button><button id="tabGrid"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500"/></svg></button></nav>
+</header>
+<nav id="nav"><button id="up"><svg viewBox="0 0 24 24"><path d="m6 14.500 6-6 6 6"/></svg></button><button id="down"><svg viewBox="0 0 24 24"><path d="m6 9.500 6 6 6-6"/></svg></button></nav>
 <div id="hint" hidden><img src="hand.svg" alt=""></div>
 <dialog id="shop"></dialog>
 <div id="toast" role="status"></div>

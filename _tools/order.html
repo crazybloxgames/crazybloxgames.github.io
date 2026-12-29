@@ -14,6 +14,10 @@
   .wrap { max-width: 860px; margin: 0 auto; padding: 18px 14px 120px; }
   h1 { margin: 0 0 4px; font-size: 26px; }
   .hint { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+  .tabs { display: flex; gap: 8px; margin: 0 0 8px; }
+  .tabs button { padding: 0 18px; min-height: 44px; font-size: 16px; }
+  .tabs button.on { background: var(--yellow); color: #14224f; border-color: transparent; }
+  .nofeed { display: block; color: var(--muted); font-size: 13px; font-weight: 600; }
   .group { margin: 18px 0 6px; padding: 6px 12px; border-radius: 10px; background: var(--card2); color: var(--yellow); font-size: 15px; text-transform: uppercase; letter-spacing: .04em; }
   .row { display: grid; grid-template-columns: 30px 64px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; margin: 6px 0; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
   .row.off { opacity: .45; }
@@ -37,7 +41,8 @@
 <body>
 <div class="wrap">
   <h1>Порядок игр на сайте</h1>
-  <p class="hint">Стрелки двигают игру выше или ниже. В списке выбирается блок, галочка «На сайте» показывает или прячет игру. Нажмите «Сохранить», и файл <code>order.js</code> перезапишется. Потом напишите агенту: «выложи порядок игр».</p>
+  <div class="tabs"><button type="button" id="tHome" class="on">Главная</button><button type="button" id="tFeed">Лента /feed</button></div>
+  <p class="hint">Стрелки двигают игру выше или ниже. На главной в списке выбирается блок. Галочка показывает или прячет игру. Серые строки в ленте — у игры ещё нет видео и демо для ленты, там её не будет видно. Нажмите «Сохранить», и файл <code>order.js</code> перезапишется. Потом напишите агенту: «выложи порядок игр».</p>
   <div id="list"></div>
 </div>
 <div class="bar">
@@ -55,56 +60,65 @@
   ];
   var games = window.CRAZYBLOX.games.filter(function (g) { return g.id; });
   var byId = {}; games.forEach(function (g) { byId[g.id] = g; });
-  function initial() {
+  var O = window.CRAZYBLOX_ORDER || {}; if (Array.isArray(O)) O = { home: O };
+  function initial(list, withSection) {
     var rows = [], used = {};
-    (window.CRAZYBLOX_ORDER || []).forEach(function (o) {
-      if (byId[o.id] && !used[o.id]) { used[o.id] = 1; rows.push({ id: o.id, section: o.section || byId[o.id].section, show: o.show !== false }); }
+    (list || []).forEach(function (o) {
+      if (byId[o.id] && !used[o.id]) { used[o.id] = 1; rows.push({ id: o.id, section: o.section || byId[o.id].section || 'classic', show: o.show !== false }); }
     });
     games.forEach(function (g) { if (!used[g.id]) rows.push({ id: g.id, section: g.section || 'classic', show: true }); });
     return rows;
   }
-  var rows = initial();
+  var home, feed, mode = 'home';
+  function load() { home = initial(O.home); feed = initial(O.feed || O.home); }
+  load();
   var list = document.getElementById('list'), msg = document.getElementById('msg');
-  function order() { // строки по блокам, внутри блока — как стоят
-    var out = [];
-    SECTIONS.forEach(function (s) { rows.forEach(function (r) { if (r.section === s[0]) out.push(r); }); });
-    return out;
+  function cur() { return mode === 'home' ? home : feed; }
+  function homeOrder() { var out = []; SECTIONS.forEach(function (s) { home.forEach(function (r) { if (r.section === s[0]) out.push(r); }); }); return out; }
+  function swap(arr, r, other) { var a = arr.indexOf(r), b = arr.indexOf(other); arr[a] = other; arr[b] = r; }
+  function move(r, d, group) { var i = group.indexOf(r), j = i + d; if (j < 0 || j >= group.length) return; swap(cur(), r, group[j]); draw(); }
+  function row(r, i, group) {
+    var g = byId[r.id], noFeed = mode === 'feed' && !g.feed;
+    var d = document.createElement('div'); d.className = 'row' + (r.show && !noFeed ? '' : ' off');
+    var src = g.banner || g.img || ''; if (src && !/^https?:/.test(src)) src = '../' + src;
+    d.innerHTML = '<span class="num">' + (i + 1) + '</span><img alt="" src="' + src + '"><span class="name"><b></b></span><span class="ctrl"></span>';
+    d.querySelector('b').textContent = g.name;
+    if (noFeed) { var n = document.createElement('span'); n.className = 'nofeed'; n.textContent = 'нет данных для ленты'; d.querySelector('.name').appendChild(n); }
+    var c = d.querySelector('.ctrl');
+    var up = document.createElement('button'); up.type = 'button'; up.textContent = '▲'; up.title = 'Выше'; up.disabled = i === 0; up.onclick = function () { move(r, -1, group); };
+    var dn = document.createElement('button'); dn.type = 'button'; dn.textContent = '▼'; dn.title = 'Ниже'; dn.disabled = i === group.length - 1; dn.onclick = function () { move(r, 1, group); };
+    c.appendChild(up); c.appendChild(dn);
+    if (mode === 'home') {
+      var sel = document.createElement('select'); SECTIONS.forEach(function (x) { var o = document.createElement('option'); o.value = x[0]; o.textContent = x[1]; sel.appendChild(o); });
+      sel.value = r.section; sel.onchange = function () { r.section = sel.value; home.splice(home.indexOf(r), 1); home.push(r); draw(); };
+      c.appendChild(sel);
+    }
+    var lab = document.createElement('label'); lab.className = 'show'; lab.innerHTML = '<input type="checkbox"> ' + (mode === 'home' ? 'На сайте' : 'В ленте');
+    var cb = lab.querySelector('input'); cb.checked = r.show; cb.onchange = function () { r.show = cb.checked; draw(); };
+    c.appendChild(lab);
+    return d;
   }
-  function move(r, d) {
-    var o = order(), same = o.filter(function (x) { return x.section === r.section; });
-    var i = same.indexOf(r), j = i + d; if (j < 0 || j >= same.length) return;
-    var a = rows.indexOf(r), b = rows.indexOf(same[j]); rows[a] = same[j]; rows[b] = r; draw();
+  function group(title, items) {
+    var h = document.createElement('div'); h.className = 'group'; h.textContent = title + ' · ' + items.length; list.appendChild(h);
+    items.forEach(function (r, i) { list.appendChild(row(r, i, items)); });
   }
   function draw() {
     list.innerHTML = '';
-    SECTIONS.forEach(function (s) {
-      var inSec = rows.filter(function (r) { return r.section === s[0]; });
-      var h = document.createElement('div'); h.className = 'group'; h.textContent = s[1] + ' · ' + inSec.length; list.appendChild(h);
-      inSec.forEach(function (r, i) {
-        var g = byId[r.id], d = document.createElement('div'); d.className = 'row' + (r.show ? '' : ' off');
-        var src = g.banner || g.img || ''; if (src && !/^https?:/.test(src)) src = '../' + src;
-        d.innerHTML = '<span class="num">' + (i + 1) + '</span><img alt="" src="' + src + '"><span class="name"><b></b></span><span class="ctrl"></span>';
-        d.querySelector('b').textContent = g.name;
-        var c = d.querySelector('.ctrl');
-        var up = document.createElement('button'); up.type = 'button'; up.textContent = '▲'; up.title = 'Выше'; up.disabled = i === 0; up.onclick = function () { move(r, -1); };
-        var dn = document.createElement('button'); dn.type = 'button'; dn.textContent = '▼'; dn.title = 'Ниже'; dn.disabled = i === inSec.length - 1; dn.onclick = function () { move(r, 1); };
-        var sel = document.createElement('select'); SECTIONS.forEach(function (x) { var o = document.createElement('option'); o.value = x[0]; o.textContent = x[1]; sel.appendChild(o); });
-        sel.value = r.section; sel.onchange = function () { r.section = sel.value; rows.splice(rows.indexOf(r), 1); rows.push(r); draw(); };
-        var lab = document.createElement('label'); lab.className = 'show'; lab.innerHTML = '<input type="checkbox"> На сайте';
-        var cb = lab.querySelector('input'); cb.checked = r.show; cb.onchange = function () { r.show = cb.checked; draw(); };
-        c.appendChild(up); c.appendChild(dn); c.appendChild(sel); c.appendChild(lab);
-        list.appendChild(d);
-      });
-    });
+    document.getElementById('tHome').classList.toggle('on', mode === 'home');
+    document.getElementById('tFeed').classList.toggle('on', mode === 'feed');
+    if (mode === 'home') SECTIONS.forEach(function (s) { group(s[1], home.filter(function (r) { return r.section === s[0]; })); });
+    else group('Лента /feed, сверху вниз', feed);
   }
   function fileText() {
-    return '// Порядок игр на главной. Этот файл перезаписывает страница _tools/order.html (её открывает владелец).\n' +
-      '// Сверху вниз = порядок на сайте. section — блок: featured (самый верх, большой баннер), top, new, popular, partner, classic.\n' +
-      '// show: false — игра скрыта. Игры, которых тут нет, идут в конце своего блока из games.js.\n' +
-      'window.CRAZYBLOX_ORDER = [\n' + order().map(function (r) {
-        return '  { id: "' + r.id + '", section: "' + r.section + '", show: ' + r.show + ' }';
-      }).join(',\n') + '\n];\n';
+    var H = homeOrder().map(function (r) { return '    { id: "' + r.id + '", section: "' + r.section + '", show: ' + r.show + ' }'; });
+    var F = feed.map(function (r) { return '    { id: "' + r.id + '", show: ' + r.show + ' }'; });
+    return '// Порядок игр на главной (home) и в ленте /feed (feed). Этот файл перезаписывает страница _tools/order.html (её открывает владелец).\n' +
+      '// Сверху вниз = порядок. home.section — блок главной: featured (самый верх, большой баннер), top, new, popular, partner, classic.\n' +
+      '// show: false — игра скрыта. Игры, которых тут нет, идут в конце. В ленте показываются только игры с полем feed в games.js.\n' +
+      'window.CRAZYBLOX_ORDER = {\n  home: [\n' + H.join(',\n') + '\n  ],\n  feed: [\n' + F.join(',\n') + '\n  ]\n};\n';
   }
+  document.getElementById('tHome').onclick = function () { mode = 'home'; draw(); };
+  document.getElementById('tFeed').onclick = function () { mode = 'feed'; draw(); };
   document.getElementById('save').onclick = async function () {
     var text = fileText();
     try {
@@ -118,8 +132,8 @@
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); a.download = 'order.js'; a.click();
     msg.textContent = 'Файл order.js скачан. Положите его в корень папки сайта вместо старого или пришлите агенту.';
   };
-  document.getElementById('view').onclick = function () { window.open('../', '_blank'); };
-  document.getElementById('reset').onclick = function () { rows = initial(); draw(); msg.textContent = 'Правки отменены.'; };
+  document.getElementById('view').onclick = function () { window.open(mode === 'home' ? '../' : '../feed/', '_blank'); };
+  document.getElementById('reset').onclick = function () { load(); draw(); msg.textContent = 'Правки отменены.'; };
   draw();
 </script>
 </body>

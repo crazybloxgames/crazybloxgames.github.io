@@ -62,7 +62,8 @@
   if (window.CRAZYBLOX_ORDER) {
     var byId = {}; data.games.forEach(function (g) { if (g.id) byId[g.id] = g; });
     var used = {}, list = [];
-    window.CRAZYBLOX_ORDER.forEach(function (o) {
+    var homeOrder = Array.isArray(window.CRAZYBLOX_ORDER) ? window.CRAZYBLOX_ORDER : (window.CRAZYBLOX_ORDER.home || []);
+    homeOrder.forEach(function (o) {
       var g = byId[o.id]; if (!g || used[o.id]) return; used[o.id] = true;
       if (o.section) g.section = o.section;
       if (o.show !== false) list.push(g);

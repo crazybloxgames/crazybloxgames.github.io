@@ -4,6 +4,7 @@
 //          "partner" — чужие игры по партнёрской ссылке, "classic" — маленькие плитки внизу.
 // name — название на сайте; genre — 1–3 жанра; desc — 1–2 предложения (EN);
 // banner — широкая картинка 16:9; img — квадратная (для маленьких плиток); shots — 0–3 скриншота.
+// video — короткий ролик 16:9 без звука (mp4, до ~2 МБ) для большого баннера featured: сам играет поверх banner, пока баннер на экране.
 // play — игра лежит на этом сайте: { url: "папка/", label, hint } — главная кнопка, открывается в той же вкладке.
 // links — где играть: label должен совпадать с магазином из списка stores в index.html
 //   (Playgama, Google Play, YouTube Playables, Yandex Games, itch.io, RuStore, Telegram, Roblox).
@@ -15,7 +16,7 @@ window.CRAZYBLOX = {
       id: "meow-choir",
       section: "featured", name: "Meow Choir", genre: ["Music", "Cats", "Christmas"],
       desc: "Guide the fluffy yarn ball to every kitten and make the whole choir sing Christmas songs, note by note.",
-      banner: "img/meowchoir-banner.webp", img: "img/meowchoir.webp",
+      banner: "img/meowchoir-banner.webp", video: "video/meowchoir.mp4", img: "img/meowchoir.webp",
       play: { url: "meow-choir/", label: "Play now", hint: "In your browser" },
       links: []
     },
@@ -23,7 +24,7 @@ window.CRAZYBLOX = {
       id: "santa-sled-rush",
       section: "featured", name: "Santa Sled Rush", title: "Santa Sled Rush: Christmas Run", genre: ["Runner", "Christmas", "3D"],
       desc: "Steer the reindeer, pick the best gates and drop gifts down every chimney.",
-      banner: "img/santasled-banner.webp",
+      banner: "img/santasled-banner.webp", video: "video/santasled.mp4",
       links: [{ label: "Playgama", url: "https://playgama.com/game/raft-runner" }]
     },
 

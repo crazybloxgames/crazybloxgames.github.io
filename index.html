@@ -158,11 +158,30 @@
     c.appendChild(b);
     return c;
   }
+  // Видео поверх картинки баннера: без звука, по кругу, только пока баннер на экране.
+  // Не загрузилось, экономия трафика или «меньше движения» — остаётся картинка.
+  function bannerVideo(box, src) {
+    var net = navigator.connection;
+    if (!('IntersectionObserver' in window) || (net && net.saveData) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var v = el('video');
+    v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.preload = 'none';
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true'); v.tabIndex = -1;
+    v.addEventListener('playing', function () { v.classList.add('on'); });
+    v.addEventListener('error', function () { v.classList.remove('on'); });
+    box.appendChild(v);
+    new IntersectionObserver(function (es) {
+      if (es[es.length - 1].isIntersecting) {
+        if (!v.src) v.src = src;
+        var p = v.play(); if (p && p.catch) p.catch(function () {});
+      } else v.pause();
+    }, { threshold: 0.35 }).observe(box);
+  }
   function featuredCard(game) {
     var c = el('article', 'feat');
     var url = game.play ? game.play.url : game.links[0].url;
     var a = game.play ? el('a') : link(url); a.href = url; a.className = 'feat-cover'; a.setAttribute('aria-label', 'Play ' + (game.title || game.name));
     var img = el('img'); img.src = game.banner; img.alt = game.title || game.name; img.loading = 'eager'; a.appendChild(img);
+    if (game.video) bannerVideo(a, game.video);
     c.appendChild(a);
     var b = el('div', 'feat-body');
     b.appendChild(chips(game));

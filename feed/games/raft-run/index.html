@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Raft Runner</title>
+<link rel="stylesheet" href="app.css">
+<style>
+/* подсказка в узком окне — на всю ширину, не столбиком */
+.banner { width: max-content; max-width: min(88vw, 520px) !important; font-size: clamp(17px, 4.6vw, 24px) !important; }
+.capture #popups, .capture .banner { display: none; } /* живут по часам, а ролик пишется по шагам */
+/* меню, магазин, пауза и итог — ленточные; из игры остаётся сам забег */
+#overlay-start, #overlay-result, .hud-left, .hud-right, #speedfx, #faintfx, #debug-panel, .music-btn, .music-toast, .pause-btn, #race-hud { display: none !important; }
+#hud { padding-left: 76px !important; padding-right: 84px !important; } /* по краям — «домой» и «пауза» ленты */
+html, body { margin: 0; height: 100%; overflow: hidden; background: #2a9fc4; touch-action: none; user-select: none; -webkit-user-select: none; }
+</style>
+</head>
+<body>
+<div id="game-root">
+    <canvas id="game-canvas"></canvas>
+    <div id="hud">
+      <div class="hud-left"><div class="pill"><span id="hud-lvl-prefix">LVL</span> <span id="hud-level">1</span></div></div>
+      <div class="hud-center">
+        <div class="progress-wrap"><div id="hud-progress-fill" class="progress-fill"></div><div class="progress-flag"><img class="ic" src="icons/flag.svg" alt=""></div><div id="hud-sun" class="mark sun" data-i="sun"><img class="ic" src="icons/sun.svg" alt=""></div><div id="hud-raft" class="mark raft"></div></div>
+        <div id="hud-time" class="hud-time hidden"></div>
+      </div>
+      <div class="hud-right"><div class="pill coin-pill"><img class="ic" src="icons/coin.svg" alt=""> <span id="hud-coins">0</span></div></div>
+    </div>
+    <div id="log-counter" class="log-counter hidden"><span class="log-ico"><img class="ic" src="icons/log.svg" alt=""></span><span id="hud-logs">0</span><span id="hud-crew" class="hud-crew">{i:person} 0/1</span></div>
+    <div id="speedfx"></div>
+    <div id="faintfx"></div>
+      <div id="popups"></div>
+
+    <div id="overlay-start" class="overlay">
+      <div class="start-level" id="start-level">LEVEL 1</div>
+      <button class="start-map" id="btn-map"><span id="start-map-line"></span><b id="start-map-btn">{i:map}</b></button>
+      <div class="start-bonus hidden" id="start-bonus"></div>
+      <div class="drag-hint">
+        <div class="drag-track"><div class="drag-hand"><img class="ic" src="icons/hand.svg" alt=""></div></div>
+        <div class="drag-text" id="lbl-drag">DRAG TO STEER</div>
+        <div class="drag-sub" id="lbl-drag-sub">Swipe / Mouse / A-D / Arrows</div>
+      </div>
+      <button id="btn-start" class="action-btn">PLAY</button>
+    </div>
+
+    <div id="overlay-result" class="overlay modal-backdrop hidden">
+      <div class="result-card">
+        <div id="result-badge" class="result-badge">CAMP REACHED!</div>
+        <div id="result-sub" class="result-sub"></div>
+        <div class="result-stats">
+          <div class="stat-box"><div id="lbl-stat-logs" class="stat-label">LOGS</div><div id="result-logs" class="stat-val">0</div></div>
+          <div class="stat-box"><div id="lbl-stat-mult" class="stat-label">BONUS</div><div id="result-mult" class="stat-val">×1</div></div>
+          <div class="stat-box"><div id="lbl-stat-crew" class="stat-label">PEOPLE</div><div id="result-crew" class="stat-val">0</div></div>
+          <div class="stat-box"><div id="lbl-stat-coins" class="stat-label">COINS</div><div id="result-coins" class="stat-val gold">+0</div></div>
+        </div>
+        <button id="btn-lanterns" class="action-btn lantern-btn hidden">{i:lantern}</button>
+        <button id="btn-result" class="action-btn">NEXT</button>
+      </div>
+    </div>
+
+    <div id="debug-panel" class="debug-panel hidden">
+      <div class="dbg-head"><button id="dbg-toggle" aria-label="Debug"><img class="ic" src="icons/gear.svg" alt=""></button><span id="dbg-fps">FPS --</span></div>
+      <div id="dbg-body" class="dbg-body"></div>
+    </div>
+  </div>
+  
+<script type="module" src="app.js"></script>
+</body>
+</html>

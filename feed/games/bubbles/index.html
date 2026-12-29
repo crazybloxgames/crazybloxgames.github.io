@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Пузырики</title>
+</head>
+<body>
+<script src="../kit.js"></script>
+<script>
+'use strict';
+// ASMR (#940, v2): одна плёнка на 100 000 пузырей и полоса 0–100 %. Палец → ладонь → скалка → валик → каток.
+// Проиграть нельзя, рекорд — время. Единица мира — клетка (пузырь); камера: центр и ширина видимого в клетках.
+const K = Kit, { W, H, C } = K, g = K.g, S = 2;
+const COLS = 250, ROWS = 400, N = COLS * ROWS, RH = Math.sqrt(3) / 2, FW = COLS + 0.5, FH = (ROWS - 1) * RH + 1;
+const PX = 10, PW = 520, TOP = 156, BOT = 848, PH = BOT - TOP, CX = PX + PW / 2, CY = TOP + PH / 2;
+// v — сколько клеток видно в ширину; r — круг, w×h — валик; cap — предел скорости, клеток/с; price — цена следующего, в лопнутых
+const TOOLS = [
+  { n: { ru: 'Палец', en: 'Finger' }, v: 9, r: 0.62, price: 150 },
+  { n: { ru: 'Ладонь', en: 'Palm' }, v: 18, r: 2.1, price: 1700 },
+  { n: { ru: 'Скалка', en: 'Rolling pin' }, v: 38, w: 10, h: 2.6, cap: 46, price: 11000 },
+  { n: { ru: 'Валик', en: 'Paint roller' }, v: 84, w: 24, h: 7, cap: 66, price: 34000 },
+  { n: { ru: 'Каток', en: 'Mega roller' }, v: 266, w: 72, h: 18, cap: 72 },
+];
+const THEMES = [ // film — целая плёнка, under — что открывается под лопнутой
+  { film: '#8FD6FF', under: '#FF86B6', dark: '#0E4C86', udark: '#A32A62', bg: ['#2F86D6', '#5DB8F2'] },
+  { film: '#FFC0DA', under: '#7F6BFF', dark: '#8E2458', udark: '#33209A', bg: ['#D85C95', '#F08DB9'] },
+  { film: '#A9F2D6', under: '#FFB23E', dark: '#0B5E4C', udark: '#9A5205', bg: ['#1FA283', '#52CFAE'] },
+  { film: '#CDBEFF', under: '#2FC9A6', dark: '#3A2291', udark: '#07604C', bg: ['#6F52DB', '#9A83F2'] },
+];
+const FAST = K.CAPTURE && !/slow=1/.test(location.search) ? 14 : 1; // ролик: за 12 секунд показать весь рост
+
+// ---------- спрайты ----------
+function shapePath(c, shape, r) {
+  c.beginPath();
+  if (shape === 'heart') { c.moveTo(0, r * 0.95); c.bezierCurveTo(-r * 1.5, -r * 0.05, -r * 0.85, -r * 1.25, 0, -r * 0.5); c.bezierCurveTo(r * 0.85, -r * 1.25, r * 1.5, -r * 0.05, 0, r * 0.95); }
+  else if (shape === 'square') { const a = r * 0.95; c.roundRect ? c.roundRect(-a, -a, a * 2, a * 2, r * 0.42) : c.rect(-a, -a, a * 2, a * 2); }
+  else if (shape === 'hex' || shape === 'star') {
+    const n = shape === 'hex' ? 6 : 10, p = [];
+    for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i * 6.2832 / n, q = shape === 'star' && i % 2 ? r * 0.66 : r * 1.06; p.push([Math.cos(a) * q, Math.sin(a) * q]); }
+    const mid = (i) => { const a = p[i % n], b = p[(i + 1) % n]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+    c.moveTo(...mid(0)); for (let i = 1; i <= n; i++) c.quadraticCurveTo(...p[i % n], ...mid(i));
+  } else c.arc(0, 0, r, 0, 7);
+  c.closePath();
+}
+function sprite(shape, r, dark, kind) {
+  const cv = document.createElement('canvas'), sz = (r * 3 + 20) * S; cv.width = cv.height = Math.ceil(sz);
+  const c = cv.getContext('2d'); c.translate(sz / 2, sz / 2); c.scale(S, S);
+  if (kind === 'flat') { // мятый след: плоско, складки, без блика
+    shapePath(c, shape, r * 0.97); c.save(); c.clip();
+    c.globalAlpha = 0.24; c.fillStyle = dark; c.fillRect(-r * 2, -r * 2, r * 4, r * 4);
+    const gr = c.createLinearGradient(-r, -r, r, r); gr.addColorStop(0, dark); gr.addColorStop(0.45, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,.85)'); c.globalAlpha = 0.4; c.fillStyle = gr; c.fillRect(-r * 2, -r * 2, r * 4, r * 4);
+    // мягкие вмятины и дуги-складки: тёмная сторона + светлая грань
+    for (let i = 0; i < 4; i++) { const a = K.rand(0, 6.28), d = r * K.rand(0.15, 0.6), x = Math.cos(a) * d, y = Math.sin(a) * d, q = r * K.rand(0.3, 0.55), m = c.createRadialGradient(x, y, 0, x, y, q); m.addColorStop(0, i % 2 ? '#ffffff' : dark); m.addColorStop(1, 'rgba(255,255,255,0)'); c.globalAlpha = i % 2 ? 0.4 : 0.22; c.fillStyle = m; c.fillRect(-r * 2, -r * 2, r * 4, r * 4); }
+    c.lineCap = 'round'; const a0 = K.rand(0, 6);
+    for (let i = 0; i < 5; i++) {
+      const a = a0 + i * 1.257 + K.rand(-0.35, 0.35), b = a + K.rand(1.1, 2) * (i % 2 ? 1 : -1), d0 = r * K.rand(0.75, 0.98), d1 = r * K.rand(0.35, 0.85), m = r * K.rand(0.05, 0.4), mm = (a + b) / 2;
+      for (const [o, col, al, w] of [[0, dark, 0.3, 0.085], [r * 0.065, '#ffffff', 0.62, 0.06]]) { c.globalAlpha = al; c.strokeStyle = col; c.lineWidth = r * w; c.beginPath(); c.moveTo(Math.cos(a) * d0 + o, Math.sin(a) * d0 + o); c.quadraticCurveTo(Math.cos(mm) * m + o, Math.sin(mm) * m + o, Math.cos(b) * d1 + o, Math.sin(b) * d1 + o); c.stroke(); }
+    }
+    c.restore(); shapePath(c, shape, r * 0.97); c.globalAlpha = 0.55; c.strokeStyle = '#fff'; c.lineWidth = Math.max(1.5, r * 0.045); c.stroke();
+    return cv;
+  }
+  const gold = kind === 'gold';
+  c.save(); c.shadowColor = dark; c.shadowBlur = r * 0.35 * S; c.shadowOffsetY = r * 0.16 * S; c.globalAlpha = 0.5; shapePath(c, shape, r * 0.96); c.fillStyle = dark; c.fill(); c.restore();
+  c.save(); c.globalCompositeOperation = 'destination-out'; shapePath(c, shape, r); c.fill(); c.restore(); // тень только снаружи: сквозь пузырь видно фон
+  c.save(); shapePath(c, shape, r); c.clip();
+  let gr = c.createRadialGradient(-r * 0.3, -r * 0.4, r * 0.1, 0, 0, r * 1.15);
+  if (gold) { gr.addColorStop(0, '#FFF6B8'); gr.addColorStop(0.55, '#FFCB2E'); gr.addColorStop(1, '#D98900'); }
+  else { gr.addColorStop(0, 'rgba(255,255,255,.62)'); gr.addColorStop(0.55, 'rgba(255,255,255,.2)'); gr.addColorStop(0.86, 'rgba(255,255,255,.3)'); gr.addColorStop(1, 'rgba(255,255,255,.75)'); }
+  c.fillStyle = gr; c.fillRect(-r * 2, -r * 2, r * 4, r * 4);
+  gr = c.createLinearGradient(-r * 0.4, -r, r * 0.4, r); gr.addColorStop(0.45, 'rgba(0,0,0,0)'); gr.addColorStop(1, dark); c.globalAlpha = 0.42; c.fillStyle = gr; c.fillRect(-r * 2, -r * 2, r * 4, r * 4); c.globalAlpha = 1;
+  // отражённый свет снизу и блик сверху
+  c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = r * 0.1; c.lineCap = 'round'; c.beginPath(); c.arc(0, 0, r * 0.74, 0.5, 1.45); c.stroke();
+  const k = shape === 'heart' || shape === 'star' ? 0.8 : 1;
+  c.fillStyle = 'rgba(255,255,255,.95)'; c.beginPath(); c.ellipse(-r * 0.36 * k, -r * 0.42 * k, r * 0.27, r * 0.15, -0.7, 0, 7); c.fill();
+  c.beginPath(); c.arc(-r * 0.62 * k, -r * 0.06, r * 0.06, 0, 7); c.fill();
+  c.restore(); shapePath(c, shape, r); c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = Math.max(1.5, r * 0.05); c.stroke();
+  return cv;
+}
+
+// ---------- поле ----------
+const dead = new Uint8Array(N), BS = 5, BW = Math.ceil(COLS / BS), BH = Math.ceil(ROWS / BS), blk = new Uint8Array(BW * BH); // blk — сколько целых в квадрате 5×5
+const cxOf = (r, c) => c + 0.5 + (r & 1) * 0.5, cyOf = (r) => 0.5 + r * RH;
+let th, left, tool, money, coins, shown, mode, mt, cam, zoomFrom, zoomTo, zoomT, introT, goal, scanT, gold, goldT, hot, hotDone, toolT, readyT;
+let fingers = new Map(), rest, rings, fly, chain, anim, frameN, crackT, crackN, singleT, vibT, idleT, ai, finale, marks;
+const T = () => TOOLS[tool], px = () => PW / cam.v; // px() — виртуальных пикселей на клетку
+const wx = (sx) => cam.x + (sx - CX) / px(), wy = (sy) => cam.y + (sy - CY) / px(), sxOf = (x) => CX + (x - cam.x) * px(), syOf = (y) => CY + (y - cam.y) * px();
+
+// ---------- рисование поля: спрайты вблизи, кусочки в кэше издали ----------
+const LODS = [{ v: 18, C: 8, till: 25, keep: 48 }, { v: 38, C: 16, till: 52, keep: 70 }, { v: 84, C: 32, till: 130, keep: 48 }, { v: 266, C: 64, till: 1e9, keep: 99 }];
+let dpx = 0, near = null;
+const devScale = () => g.canvas.width / K.view().w;
+function hex(c, x, y, r) { c.beginPath(); for (let i = 0; i < 6; i++) c.lineTo(x + Math.sin(i * 1.0472) * r, y + Math.cos(i * 1.0472) * r); c.closePath(); c.fill(); }
+const mk = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv; };
+function buildArt() {
+  dpx = devScale();
+  near = { r: 26, full: sprite('round', 26, th.dark, 'full'), gold: sprite('round', 26, '#8F4310', 'gold'), flat: [0, 1, 2, 3].map(() => sprite('round', 26, th.udark, 'flat')) };
+  for (const l of LODS) {
+    if (l.map) for (const c of l.map.values()) c.width = 0;
+    l.map = new Map(); l.p = Math.max(4, Math.round(PW * dpx / l.v)); l.rp = Math.max(3, Math.round(l.p * RH));
+    const p = l.p, rp = l.rp, t = mk(p, rp * 2), c = t.getContext('2d'); c.fillStyle = th.film; c.fillRect(0, 0, p, rp * 2);
+    const dot = (x, y) => {
+      if (p >= 9) { const w = near.full.width / S * (p * 0.46 / near.r); c.drawImage(near.full, x - w / 2, y - w / 2, w, w); return; }
+      c.fillStyle = K.shade(th.film, -0.22); c.beginPath(); c.arc(x, y + p * 0.06, p * 0.46, 0, 7); c.fill(); c.fillStyle = K.shade(th.film, 0.3); c.beginPath(); c.arc(x, y, p * 0.4, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(x - p * 0.12, y - p * 0.12, p * 0.15, 0, 7); c.fill();
+    };
+    for (const o of [-2, 0, 2]) { dot(p / 2, rp * (0.5 + o)); dot(0, rp * (1.5 + o)); dot(p, rp * (1.5 + o)); }
+    l.tile = t; l.flat = [0, 1, 2, 3].map((i) => { const q = Math.ceil(p * 1.3), f = mk(q, q), d = f.getContext('2d'); d.fillStyle = th.under; hex(d, q / 2, q / 2, p * 0.61); if (p >= 9) { const w = near.flat[i].width / S * (p * 0.46 / near.r); d.drawImage(near.flat[i], q / 2 - w / 2, q / 2 - w / 2, w, w); } else { d.fillStyle = K.shade(th.under, i % 2 ? 0.14 : -0.07); d.beginPath(); d.arc(q / 2, q / 2, p * 0.34, 0, 7); d.fill(); } return f; });
+  }
+}
+const patch = (l, c, ox, oy, r, q, k) => { const f = l.flat[k - 1]; c.drawImage(f, Math.round((q + 0.5 + (r & 1) * 0.5 - ox) * l.p - f.width / 2), Math.round((r + 0.5 - oy) * l.rp - f.width / 2)); };
+function chunk(l, i, j) {
+  const id = j * 100 + i; let cv = l.map.get(id); if (cv) return cv;
+  if (l.map.size >= l.keep) { const k = l.map.keys().next().value; l.map.get(k).width = 0; l.map.delete(k); }
+  const n = l.C, p = l.p, rp = l.rp; cv = mk(n * p, n * rp); const c = cv.getContext('2d'); cv.c = c;
+  c.fillStyle = c.createPattern(l.tile, 'repeat'); c.fillRect(0, 0, n * p, n * rp);
+  c.fillStyle = th.film; // за краем поля пузырей нет
+  for (let r = 0; r < n; r++) { const R = j * n + r, y = r * rp; if (R >= ROWS) { c.fillRect(0, y, n * p, rp); continue; } if (!i && R & 1) c.fillRect(0, y, p / 2, rp); const e = (COLS + (R & 1) * 0.5 - i * n) * p; if (e < n * p) c.fillRect(e, y, n * p, rp); }
+  for (let r = Math.max(0, j * n - 1); r < Math.min(ROWS, (j + 1) * n + 1); r++) for (let q = Math.max(0, i * n - 1); q < Math.min(COLS, (i + 1) * n + 1); q++) { const k = dead[r * COLS + q]; if (k) patch(l, c, i * n, j * n, r, q, k); }
+  l.map.set(id, cv); return cv;
+}
+function prebuild() { // следующий масштаб готовится заранее, по кусочку за кадр: смена инструмента без рывка
+  const l = LODS[tool]; if (!l) return; const n = l.C, v = l.v * 0.56, hv = v * PH / PW, cl = (a, hi) => K.clamp(Math.floor(a), 0, hi);
+  const i0 = cl((cam.x - v) / n, 250 / n), i1 = cl((cam.x + v) / n, 250 / n), j0 = cl((cam.y - hv) / RH / n, (ROWS - 1) / n), j1 = cl((cam.y + hv) / RH / n, (ROWS - 1) / n);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (!l.map.has(j * 100 + i)) { chunk(l, i, j); return; }
+}
+function mark(r, q, k) { // лопнутая клетка дорисовывается во все готовые кусочки
+  for (const l of LODS) {
+    if (!l.map.size) continue; const n = l.C, x = q + (r & 1) * 0.5, i0 = Math.floor((x - 0.15) / n), i1 = Math.floor((x + 1.15) / n), j0 = Math.floor((r - 0.2) / n), j1 = Math.floor((r + 1.2) / n);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = l.map.get(j * 100 + i); if (c && i >= 0) patch(l, c.c, i * n, j * n, r, q, k); }
+  }
+}
+function drawField() {
+  const s = px(), x0 = wx(PX), x1 = wx(PX + PW), y0 = wy(TOP), y1 = wy(BOT);
+  if (cam.v <= 12) {
+    g.fillStyle = th.film; g.fillRect(sxOf(-0.4), syOf(-0.4), (FW + 0.8) * s, (FH + 0.8) * s);
+    const r0 = Math.max(0, Math.floor((y0 - 1) / RH)), r1 = Math.min(ROWS - 1, Math.ceil(y1 / RH)), q0 = Math.max(0, Math.floor(x0 - 1.5)), q1 = Math.min(COLS - 1, Math.ceil(x1));
+    g.fillStyle = th.under; g.beginPath();
+    for (let r = r0; r <= r1; r++) for (let q = q0; q <= q1; q++) if (dead[r * COLS + q]) { const x = sxOf(cxOf(r, q)), y = syOf(cyOf(r)), a = s * 0.52, b = s * 0.6; g.moveTo(x, y - b); g.lineTo(x + a, y - b / 2); g.lineTo(x + a, y + b / 2); g.lineTo(x, y + b); g.lineTo(x - a, y + b / 2); g.lineTo(x - a, y - b / 2); g.closePath(); }
+    g.fill();
+    const w0 = near.full.width / S * (s * 0.46 / near.r);
+    for (let r = r0; r <= r1; r++) for (let q = q0; q <= q1; q++) {
+      const i = r * COLS + q, x = sxOf(cxOf(r, q)), y = syOf(cyOf(r)), k = dead[i]; let w = w0;
+      if (k) { const t = anim.get(i); if (t !== undefined) w *= t < 0.05 ? 1 - t * 5 : Math.min(1.04, 0.75 + (t - 0.05) * 2); }
+      g.drawImage(k ? near.flat[k - 1] : near.full, x - w / 2, y - w / 2, w, w);
+    }
+    return;
+  }
+  const l = LODS.find((q) => cam.v <= q.till), n = l.C, v = K.view(), ox = -v.x * dpx, oy = -v.y * dpx, top = 0.5 - RH / 2;
+  const i0 = Math.max(0, Math.floor(x0 / n)), i1 = Math.min(Math.ceil(251 / n) - 1, Math.floor(x1 / n)), j0 = Math.max(0, Math.floor((y0 - top) / RH / n)), j1 = Math.min(Math.ceil(ROWS / n) - 1, Math.floor((y1 - top) / RH / n));
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); const X = (i) => Math.round(ox + sxOf(i * n) * dpx), Y = (j) => Math.round(oy + syOf(top + j * n * RH) * dpx);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) g.drawImage(chunk(l, i, j), X(i), Y(j), X(i + 1) - X(i), Y(j + 1) - Y(j));
+  g.restore();
+}
+
+// ---------- лопание ----------
+function pop(r, q, gen = 0) {
+  const i = r * COLS + q; if (dead[i]) return false; const k = 1 + (Math.random() * 4 | 0); dead[i] = k; left--; money += FAST; frameN++; idleT = 0; blk[(r / BS | 0) * BW + (q / BS | 0)]--; mark(r, q, k);
+  if (cam.v <= 24) { anim.set(i, 0); if (rings.length < 40) rings.push({ x: cxOf(r, q), y: cyOf(r), r: 0.45, t: 0 }); } else if (marks.length < 90 && Math.random() < 0.12) marks.push({ x: cxOf(r, q), y: cyOf(r), t: 0 });
+  if (frameN <= 3 && (singleT <= 0 || tool === 0)) { singleT = 0.045; K.sfx('bubble', { gap: 0, delay: (frameN - 1) * 0.034, rate: K.rand(0.88, 1.12), vol: tool > 2 ? 0.45 : K.rand(0.8, 1) }); }
+  if (hot > 0 && gen < 3 + tool * 2 && chain.length < 1500) for (const [a, b] of [[r, q - 1], [r, q + 1], [r - 1, q + (r & 1) - 1], [r - 1, q + (r & 1)], [r + 1, q + (r & 1) - 1], [r + 1, q + (r & 1)]]) if (a >= 0 && a < ROWS && b >= 0 && b < COLS && !dead[a * COLS + b] && Math.random() < 0.36) chain.push({ r: a, q: b, gen: gen + 1, t: K.rand(0.04, 0.09) });
+  return true;
+}
+function eachIn(x0, y0, x1, y1, fn) { const r0 = Math.max(0, Math.ceil((y0 - 0.5) / RH)), r1 = Math.min(ROWS - 1, Math.floor((y1 - 0.5) / RH)); for (let r = r0; r <= r1; r++) { const o = 0.5 + (r & 1) * 0.5, q0 = Math.max(0, Math.ceil(x0 - o)), q1 = Math.min(COLS - 1, Math.floor(x1 - o)); for (let q = q0; q <= q1; q++) if (!dead[r * COLS + q]) fn(r, q, o + q, 0.5 + r * RH); } }
+function disk(x, y, R) { eachIn(x - R, y - R, x + R, y + R, (r, q, a, b) => { if (Math.hypot(a - x, b - y) <= R) pop(r, q); }); }
+function sweep(f, x1, y1) { // путь инструмента от f до (x1,y1)
+  const x0 = f.x, y0 = f.y, dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy), t = T();
+  if (t.r) {
+    const R = t.r, q2 = d * d, hit = [];
+    eachIn(Math.min(x0, x1) - R, Math.min(y0, y1) - R, Math.max(x0, x1) + R, Math.max(y0, y1) + R, (r, q, a, b) => { const k = q2 ? K.clamp(((a - x0) * dx + (b - y0) * dy) / q2, 0, 1) : 0; if (Math.hypot(a - x0 - dx * k, b - y0 - dy * k) <= R) hit.push([k, r, q]); });
+    hit.sort((a, b) => a[0] - b[0]); for (const h of hit) pop(h[1], h[2]);
+  } else {
+    if (d > 0.01) { let a = Math.atan2(dy, dx) - f.a; a -= Math.round(a / Math.PI) * Math.PI; f.a += a * Math.min(1, d / (t.w * 0.35)); } // ось плавно доворачивает поперёк движения
+    const n = Math.max(1, Math.ceil(d / (t.h * 0.7))), c = Math.cos(f.a), s = Math.sin(f.a), hw = t.w / 2, hh = t.h / 2, bx = Math.abs(s) * hw + Math.abs(c) * hh, by = Math.abs(c) * hw + Math.abs(s) * hh;
+    for (let i = 1; i <= n; i++) { const x = x0 + dx * i / n, y = y0 + dy * i / n; eachIn(x - bx, y - by, x + bx, y + by, (r, q, a, b) => { const u = a - x, v = b - y; if (Math.abs(u * c + v * s) <= hh && Math.abs(v * c - u * s) <= hw) pop(r, q); }); }
+    f.roll = (f.roll || 0) + d;
+  }
+  f.x = x1; f.y = y1;
+  if (gold && Math.hypot(gold.x - x1, gold.y - y1) < gold.r + (t.r || t.w * 0.42)) { const q = gold; gold = null; money += (t.price || 0) * 0.07; earn(2, sxOf(q.x), syOf(q.y)); K.sfx('pickup', { vol: 0.6 }); K.vibe(25); rings.push({ x: q.x, y: q.y, r: q.r * 1.6, t: 0, big: 1 }); disk(q.x, q.y, q.r * 2.2); K.floatText('+2', sxOf(q.x), syOf(q.y) - 20, C.yellow, 40); }
+}
+function earn(n, x, y) { coins += n; for (let i = 0; i < n; i++) fly.push({ x, y, t: -i * 0.06 }); }
+function press(id, p) {
+  if (p.y < TOP || p.y > BOT || (mode !== 'play')) return; const x = wx(p.x), y = wy(p.y), f = { sx: p.x, sy: p.y, x, y, a: rest ? rest.a : Math.PI / 2, roll: 0 }; fingers.set(id, f); rest = f;
+  if (tool === 0) { let b = null, bd = 0.85; eachIn(x - 1, y - 1, x + 1, y + 1, (r, q, a, c) => { const d = Math.hypot(a - x, c - y); if (d < bd) { bd = d; b = [r, q]; } }); if (b) pop(b[0], b[1]); if (gold) { const z = Math.hypot(gold.x - x, gold.y - y); if (z < gold.r + 0.3) sweep(f, x, y); } }
+  else sweep(f, x, y);
+}
+const live = () => K.state === 'play' && !K.paused && !K.AUTO;
+addEventListener('pointerdown', (e) => { if (live()) press(e.pointerId, K.toV(e)); });
+addEventListener('pointermove', (e) => { const f = fingers.get(e.pointerId); if (!f) return; if (!live()) { fingers.delete(e.pointerId); return; } const p = K.toV(e); f.sx = p.x; f.sy = K.clamp(p.y, TOP, BOT); if (!T().cap && mode === 'play') sweep(f, wx(f.sx), wy(f.sy)); });
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => fingers.delete(e.pointerId));
+addEventListener('blur', () => fingers.clear());
+
+// ---------- камера ----------
+function clampCam() { const m = cam.v * 0.03, hv = cam.v * PH / PW; cam.x = FW <= cam.v ? FW / 2 : K.clamp(cam.x, cam.v / 2 - m, FW - cam.v / 2 + m); cam.y = FH <= hv ? FH / 2 : K.clamp(cam.y, hv / 2 - m, FH - hv / 2 + m); }
+function fill(x0, y0, x1, y1) { let a = 0, n = 0; for (let j = Math.max(0, Math.floor(y0 / RH / BS)); j <= Math.min(BH - 1, Math.floor(y1 / RH / BS)); j++) for (let i = Math.max(0, Math.floor(x0 / BS)); i <= Math.min(BW - 1, Math.floor(x1 / BS)); i++) { a += blk[j * BW + i]; n += BS * BS; } return n ? a / n : 0; }
+function camera(dt) {
+  const v = cam.v, hv = v * PH / PW; if (tool === TOOLS.length - 1) { goal = null; clampCam(); return; }
+  let vx = 0, vy = 0; for (const f of fingers.values()) { const nx = (f.sx - CX) / (PW / 2), ny = (f.sy - CY) / (PH / 2), e = (n) => Math.sign(n) * K.clamp((Math.abs(n) - 0.66) / 0.34, 0, 1); vx += e(nx) * 0.75; vy += e(ny) * 0.75; }
+  scanT -= dt;
+  if (scanT <= 0) { // вокруг почти всё лопнуто — камера сама едет к ближайшему целому месту
+    scanT = 0.25; const here = fill(cam.x - v * 0.4, cam.y - hv * 0.4, cam.x + v * 0.4, cam.y + hv * 0.4);
+    if (goal && here > 0.62) goal = null;
+    if (here < 0.38 || goal) { let bd = 1e9; const st = Math.max(BS, v * 0.25); goal = null; for (let y = st; y < FH; y += st) for (let x = st; x < FW; x += st) { const d = Math.hypot(x - cam.x, y - cam.y) - fill(x - v * 0.4, y - hv * 0.4, x + v * 0.4, y + hv * 0.4) * v * 1.6; if (d < bd) { bd = d; goal = { x, y }; } } }
+  }
+  if (goal && !vx && !vy) { const d = Math.hypot(goal.x - cam.x, goal.y - cam.y); if (d > v * 0.06) { vx = (goal.x - cam.x) / d * 0.42; vy = (goal.y - cam.y) / d * 0.42; } else goal = null; }
+  cam.vx = K.lerp(cam.vx, vx, Math.min(1, dt * 6)); cam.vy = K.lerp(cam.vy, vy, Math.min(1, dt * 6)); cam.x += cam.vx * v * dt; cam.y += cam.vy * v * dt; clampCam();
+}
+function upgrade() {
+  if (mode !== 'play' || !T().price || money < T().price) return false; money -= T().price; tool++; toolT = 0; readyT = 0; gold = null; goldT = 5;
+  zoomFrom = cam.v; zoomTo = T().v; zoomT = 0; coins += 4; shown += 4; K.sfx('powerup', { vol: 0.6 }); K.sfx('film', { vol: 0.6 }); K.vibe(35); K.floatText(K.tr(T().n) + '!', W / 2, 380, C.white, 64);
+  if (tool >= 2) rest = rest || { x: cam.x, y: cam.y, a: Math.PI / 2, roll: 0 };
+  return true;
+}
+const ease = (k) => k < 0.5 ? 2 * k * k : 1 - Math.pow(2 - 2 * k, 2) / 2;
+function intro(dt) { // сначала видно всё поле целиком, потом наезд
+  if (introT >= 2) return; introT = Math.min(2, introT + dt); const k = ease(K.clamp(introT - 1, 0, 1)); cam.v = Math.exp(K.lerp(Math.log(TOOLS[4].v), Math.log(TOOLS[0].v), k)); cam.x = K.lerp(FW / 2, cam.hx, k); cam.y = K.lerp(FH / 2, cam.hy, k); clampCam();
+}
+
+const num = (n) => String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const pct = () => { const p = (N - left) / N * 100, s = left === 0 ? '100' : p < 1 ? p.toFixed(2) : (Math.floor(p * 10) / 10).toFixed(1); return (K.lang === 'ru' ? s.replace('.', ',') : s) + ' %'; };
+const time = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+
+const game = {
+  id: 'bubbles', title: { ru: 'Пузырики', en: 'Bubble Wrap' }, hint: { ru: 'Лопни все 100 000!', en: 'Pop all 100,000!' }, gesture: 'drag', bg: ['#2F86D6', '#5DB8F2'], noHud: true, lowBest: true,
+  load() { return fetch(K.LIB + 'icons/coin.svg').then(() => { K.icon('coin', -99, -99, 1); K.icon('flame', -99, -99, 1); return new Promise((r) => setTimeout(r, 60)); }).catch(() => {}); },
+  reset() {
+    const n = K.data.rounds || 0; th = THEMES[n % THEMES.length]; game.bg = th.bg; dead.fill(0); blk.fill(BS * BS); left = N; tool = 0; money = coins = shown = 0; mode = 'play'; mt = 0; toolT = 0; readyT = 0;
+    cam = { x: FW / 2, y: FH / 2, v: TOOLS[4].v, vx: 0, vy: 0, hx: K.rand(80, 170), hy: K.rand(110, 230) }; zoomT = 1; introT = K.CAPTURE ? 0.5 : 0; goal = null; scanT = 1; gold = null; goldT = 6; hot = 0; hotDone = false;
+    fingers.clear(); rest = null; rings = []; fly = []; chain = []; anim = new Map(); marks = []; frameN = 0; crackT = crackN = singleT = vibT = idleT = 0; ai = { x: CX, y: CY, t: 0, a: 0.4 }; finale = null; buildArt();
+  },
+  cheat() { if (T().price) { money = T().price; upgrade(); } else mode === 'play' && endWave(); }, // «Победа» в DEBUG: следующий инструмент, на катке — финал
+  idle(dt) { if (K.state === 'wait') intro(dt); },
+  update(dt, inp) {
+    if (Math.abs(devScale() - dpx) > 0.01) buildArt();
+    K.score = Math.round(K.runT); mt += dt; toolT += dt; idleT += dt; crackT -= dt; singleT -= dt; vibT -= dt;
+    if (introT < 2) intro(dt * 2.2); else if (zoomT < 1) { zoomT = Math.min(1, zoomT + dt / 0.9); cam.v = Math.exp(K.lerp(Math.log(zoomFrom), Math.log(zoomTo), ease(zoomT))); clampCam(); if (zoomT >= 1) for (const l of LODS) if (l.v < cam.v - 1) { for (const c of l.map.values()) c.width = 0; l.map.clear(); } } // назад не приближаемся: мелкий масштаб больше не нужен
+    if (mode === 'play') {
+      if (introT >= 2) camera(dt); if (introT >= 2 && zoomT >= 1) prebuild();
+      const t = T(); for (const f of fingers.values()) { let x = wx(f.sx), y = wy(f.sy); if (!t.cap && (zoomT < 1 || introT < 2)) { f.x = x; f.y = y; continue; } if (t.cap) { const dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy), m = t.cap * dt * (FAST > 1 ? 1 + tool * 0.35 : 1); if (d > m) { x = f.x + dx / d * m; y = f.y + dy / d * m; } } if (x !== f.x || y !== f.y) sweep(f, x, y); }
+      if (rest) { rest.x = K.clamp(rest.x, wx(PX), wx(PX + PW)); rest.y = K.clamp(rest.y, wy(TOP), wy(BOT)); }
+      // золотой пузырь: один в кадре, размер под текущий отъезд
+      goldT -= dt; if (gold) { gold.t += dt; if (gold.t > 12 || Math.abs(gold.x - cam.x) > cam.v * 0.52 || Math.abs(gold.y - cam.y) > cam.v * 0.7) { gold = null; goldT = 3; } }
+      if (goldT <= 0 && !gold && zoomT >= 1 && introT >= 2) { goldT = 8; for (let i = 0; i < 25; i++) { const y = cam.y + K.rand(-0.5, 0.5) * cam.v, x = cam.x + K.rand(-0.4, 0.4) * cam.v, r = Math.round((y - 0.5) / RH), q = Math.round(x - 0.5 - (r & 1) * 0.5); if (r >= 0 && r < ROWS && q >= 0 && q < COLS && !dead[r * COLS + q]) { gold = { x: cxOf(r, q), y: cyOf(r), r: Math.max(0.47, cam.v * 0.034), t: 0 }; break; } } }
+      if (!hotDone && tool === 2 && toolT > 7) { hotDone = true; hot = 10; K.sfx('powerup', { vol: 0.5, rate: 0.8 }); K.floatText(K.L('Горячая плёнка!', 'Hot film!'), W / 2, 330, C.yellow, 54); }
+      hot = Math.max(0, hot - dt);
+      const pr = T().price; if (pr && money >= pr) { readyT += dt; if (inp.jump || readyT > 7 || (K.AUTO && readyT > (FAST > 1 ? 0.15 : 1.2))) upgrade(); }
+      else if (inp.jump && !fingers.size) disk(cam.x, cam.y, T().r || T().w / 2);
+      if (left <= N * 0.05) endWave();
+    } else if (mode === 'finale') {
+      const k = mt / 1.7; while (finale.length && finale[finale.length - 1].d <= k) { const c = finale.pop(); pop(c.r, c.q); }
+      if (!finale.length && left === 0) { mode = 'done'; mt = 0; K.sfx('bubble_big', { gap: 0 }); K.sfx('success', { vol: 0.5 }); K.vibe(60); K.confetti(); }
+    } else if (mode === 'done' && mt > 1.3) { mode = 'end'; K.save({ rounds: (K.data.rounds || 0) + 1 }); K.over({ win: true, silent: true, next: true, coins: coins + 20, title: { ru: 'Вся плёнка лопнута!', en: 'All popped!' } }); }
+    if (chain.length) { const now = []; chain = chain.filter((c) => { c.t -= dt; if (c.t > 0) return true; now.push(c); return false; }); for (const c of now) pop(c.r, c.q, c.gen); }
+    // сотни хлопков за раз — один сочный раскат
+    crackN += frameN; if (crackN >= 5 && crackT <= 0) { const big = crackN > 45; K.sfx(big ? 'crack_b' : 'crack_a', { gap: 0, rate: K.rand(0.93, 1.07) * (tool > 3 ? 0.88 : 1), vol: K.clamp(0.35 + Math.log10(crackN) * 0.27, 0.4, 1.1) }); crackT = big ? 0.13 : 0.1; crackN = 0; } else if (crackT < -0.15) crackN = 0;
+    if (frameN && vibT <= 0) { K.vibe(9 + tool * 3); vibT = tool ? 0.07 : 0.03; }
+    frameN = 0;
+    for (const r of rings) r.t += dt; rings = rings.filter((r) => r.t < 0.5); for (const m of marks) m.t += dt; marks = marks.filter((m) => m.t < 0.35);
+    for (const [i, t] of anim) if (t > 0.3) anim.delete(i); else anim.set(i, t + dt);
+    for (const f of fly) f.t += dt; fly = fly.filter((f) => { if (f.t < 0.6) return true; shown++; return false; });
+  },
+  ai(inp, dt) { // бот играет как человек: ведёт палец туда, где впереди больше целых
+    if (mode !== 'play' || introT < 2) return; ai.t -= dt; const s = px(), t = T(), reach = t.r || t.w / 2;
+    if (!fingers.size) { ai.x = CX; ai.y = CY; press(1, { x: CX, y: CY }); return; } const f = fingers.get(1);
+    if (ai.t <= 0) {
+      ai.t = 0.16; let best = -1e9, ba = ai.a;
+      for (let i = 0; i < 18; i++) { const a = ai.a + i * Math.PI / 9; let sc = 0; for (let d = 1; d <= 9; d++) { const l = reach * 0.35 + d * cam.v * 0.045, x = f.x + Math.cos(a) * l, y = f.y + Math.sin(a) * l; if (x < 0.5 || y < 0.5 || x > FW - 0.5 || y > FH - 0.5 || Math.abs(sxOf(x) - CX) > PW * 0.47 || Math.abs(syOf(y) - CY) > PH * 0.47) { sc -= 1.2 / d; continue; } for (const u of [-0.8, -0.4, 0, 0.4, 0.8]) { const X = x - Math.sin(a) * reach * u, Y = y + Math.cos(a) * reach * u, r = Math.round((Y - 0.5) / RH), q = Math.round(X - 0.5 - (r & 1) * 0.5); if (r >= 0 && r < ROWS && q >= 0 && q < COLS && !dead[r * COLS + q]) sc += 0.4 / d; } } sc -= Math.abs(Math.sin((a - ai.a) / 2)) * 0.5; if (sc > best) { best = sc; ba = a; } }
+      ai.a = ba;
+    }
+    const sp = (tool ? 430 : 330) * dt; ai.x = K.clamp(sxOf(f.x) + (t.cap ? Math.cos(ai.a) * 70 : Math.cos(ai.a) * sp), PX, PX + PW); ai.y = K.clamp(syOf(f.y) + (t.cap ? Math.sin(ai.a) * 70 : Math.sin(ai.a) * sp), TOP, BOT); f.sx = ai.x; f.sy = ai.y;
+  },
+  draw() {
+    g.save(); g.shadowColor = 'rgba(10,20,60,.4)'; g.shadowBlur = 20; g.shadowOffsetY = 6; g.fillStyle = K.shade(th.bg[0], -0.35); K.rr(PX, TOP, PW, PH, 20); g.fill(); g.restore();
+    g.save(); K.rr(PX, TOP, PW, PH, 20); g.clip(); drawField();
+    g.fillStyle = 'rgba(255,255,255,.1)'; for (const [o, ww] of [[0, 70], [110, 22], [430, 46]]) { const s = ((o + K.t * 14) % 1100) - 350; g.beginPath(); g.moveTo(PX + s, TOP); g.lineTo(PX + s + ww, TOP); g.lineTo(PX + s + ww + 330, BOT); g.lineTo(PX + s + 330, BOT); g.fill(); }
+    if (hot > 0) for (let i = 0; i < 46; i++) { const k = (K.t * (0.28 + (i % 7) * 0.05) + i * 0.137) % 1, x = PX + ((i * 97) % PW) + Math.sin(K.t * 3 + i) * 12; g.globalAlpha = Math.sin(k * 3.14) * Math.min(1, hot); g.fillStyle = i % 3 ? '#FF8A1C' : '#FFE14D'; g.beginPath(); g.arc(x, BOT - k * PH, 3 + (i % 4) * 1.6, 0, 7); g.fill(); } g.globalAlpha = 1; // искры
+    const s = px();
+    for (const m of marks) { const k = m.t / 0.35; g.globalAlpha = 1 - k; g.fillStyle = '#fff'; g.beginPath(); g.arc(sxOf(m.x), syOf(m.y) - k * 14, 3.4 * (1 - k * 0.5), 0, 7); g.fill(); } g.globalAlpha = 1;
+    if (gold) { const x = sxOf(gold.x), y = syOf(gold.y), k = Math.min(1, gold.t * 5) * (1 + Math.sin(K.t * 5) * 0.06), w = near.gold.width / S * (gold.r * s / near.r) * k; g.drawImage(near.gold, x - w / 2, y - w / 2, w, w); K.icon('coin', x, y + 1, gold.r * s * k); }
+    for (const r of rings) { const k = r.t / (r.big ? 0.5 : 0.28); if (k >= 1) continue; g.globalAlpha = (1 - k) * 0.8; g.strokeStyle = '#fff'; g.lineWidth = (r.big ? 12 : 5) * (1 - k) + 1; g.beginPath(); g.arc(sxOf(r.x), syOf(r.y), r.r * s * (0.8 + k * 0.55), 0, 7); g.stroke(); } g.globalAlpha = 1;
+    if (mode === 'play' && introT >= 2) { const fs = [...fingers.values()]; if (tool && !fs.length && rest) fs.push(rest); for (const f of fs) drawTool(tool, sxOf(f.x), syOf(f.y), s, f.a, f.roll, fingers.size ? 1 : 0.8); }
+    g.restore();
+    if (hot > 0) { g.strokeStyle = '#FF9F1C'; g.lineWidth = 7; } else { g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 3; } K.rr(PX + 1, TOP + 1, PW - 2, PH - 2, 19); g.stroke();
+    // верх: проценты и полоса
+    K.text(pct(), W / 2, 54, 58); const p = (N - left) / N; g.fillStyle = 'rgba(15,22,60,.55)'; K.rr(96, 96, 348, 24, 12); g.fill(); g.fillStyle = C.yellow; K.rr(99, 99, Math.max(14, 342 * p), 18, 9); g.fill();
+    K.text(time(K.state === 'play' ? K.runT : 0), 100, 137, 20, C.white, 'left'); K.icon('coin', 398, 137, 24); K.text(shown, 414, 138, 20, C.white, 'left');
+    if (hot > 0) { K.icon('flame', 218, 137, 26); g.fillStyle = 'rgba(15,22,60,.55)'; K.rr(236, 131, 90, 12, 6); g.fill(); g.fillStyle = C.orange; K.rr(236, 131, 90 * hot / 10, 12, 6); g.fill(); }
+    // низ: следующий инструмент всегда на экране
+    const pr = T().price, y = 858, h = 88;
+    if (pr) {
+      const ready = money >= pr, k = ready ? 1 + Math.sin(K.t * 8) * 0.015 : 1, nx = TOOLS[tool + 1]; g.save(); g.translate(W / 2, y + h / 2); g.scale(k, k); g.translate(-W / 2, -y - h / 2);
+      if (K.pressed === 'up') upgrade();
+      K.btn(16, y, W - 32, h, ready ? C.green : '#2A3266', '', { id: 'up', off: !ready }); if (!ready) { g.fillStyle = '#2A3266'; K.rr(16, y, W - 32, h - 6, 18); g.fill(); }
+      g.save(); K.rr(26, y + 8, 84, h - 22, 14); g.fillStyle = 'rgba(255,255,255,.16)'; g.fill(); g.clip(); drawTool(tool + 1, 68, y + 41, nx.r ? 13 : 62 / nx.w, Math.PI / 2, 0, 1); g.restore();
+      if (ready) K.text(K.L('Взять: ', 'Take: ') + K.tr(nx.n), 126, y + 41, 34, C.white, 'left', C.dark, 380);
+      else { K.text(K.L('Дальше: ', 'Next: ') + K.tr(nx.n), 126, y + 25, 25, C.white, 'left', C.dark, 205); K.text(num(money) + ' / ' + num(pr), W - 34, y + 25, 21, C.white, 'right', C.dark, 162); g.fillStyle = 'rgba(0,0,0,.35)'; K.rr(126, y + 47, 380, 20, 10); g.fill(); g.fillStyle = C.green; K.rr(128, y + 49, Math.max(14, 376 * Math.min(1, money / pr)), 16, 8); g.fill(); }
+      g.restore();
+    } else { g.fillStyle = '#2A3266'; K.rr(16, y, W - 32, h - 6, 18); g.fill(); K.text(left ? K.L('Осталось: ', 'Left: ') + num(left) : K.L('Чисто!', 'All clean!'), W / 2, y + 41, 34); }
+    for (const f of fly) if (f.t > 0) { const k = f.t / 0.6, e = k * k; K.icon('coin', K.lerp(f.x, 398, e), K.lerp(f.y, 137, e) - Math.sin(k * 3.14) * 40, 34); }
+    if (K.AUTO && mode === 'play' && introT >= 2) K.icon('hand', K.clamp(ai.x, 40, 500) + 14, ai.y + 36, 84);
+  },
+};
+function endWave() { // последние 5 % лопаются сами: волна от инструмента
+  mode = 'finale'; mt = 0; hot = 0; gold = null; chain = []; const o = rest || cam; finale = []; let m = 1; zoomFrom = cam.v; zoomTo = TOOLS[4].v; zoomT = cam.v > 200 ? 1 : 0;
+  eachIn(-1, -1, FW + 1, FH + 1, (r, q, x, y) => { const d = Math.hypot(x - o.x, y - o.y); if (d > m) m = d; finale.push({ r, q, d }); }); for (const f of finale) f.d /= m; finale.sort((a, b) => b.d - a.d); K.sfx('film', { vol: 0.8 }); fingers.clear();
+}
+function drawTool(i, x, y, s, a, roll, al) {
+  const t = TOOLS[i]; if (!i) return; g.save(); g.globalAlpha = al; g.translate(x, y);
+  if (i === 1) { // ладонь
+    const r = t.r * s; g.globalAlpha = al * 0.82; g.lineJoin = 'round'; g.lineCap = 'round';
+    const part = (w, col) => { g.strokeStyle = g.fillStyle = col; g.lineWidth = r * 0.42 + w; for (const [x0, x1, y1] of [[-0.5, -0.66, -0.78], [-0.17, -0.22, -1.02], [0.17, 0.22, -1.0], [0.48, 0.64, -0.74]]) { g.beginPath(); g.moveTo(x0 * r, 0); g.lineTo(x1 * r, y1 * r); g.stroke(); } g.beginPath(); g.moveTo(-0.3 * r, 0.55 * r); g.lineTo(-0.98 * r, 0.02 * r); g.stroke(); K.rr(-0.7 * r - w / 2, -0.25 * r - w / 2, 1.4 * r + w, 1.2 * r + w, r * 0.45); g.fill(); };
+    part(Math.max(4, r * 0.16), C.dark); part(0, '#FFFFFF'); g.restore(); return;
+  }
+  g.rotate(a - Math.PI / 2); const w = t.w * s, h = t.h * s, col = ['', '', '#E9B27A', '#FF5A5F', '#FFC928'][i];
+  const box = (X, Y, ww, hh, r, c) => { g.fillStyle = c; K.rr(X, Y, ww, hh, r); g.fill(); g.strokeStyle = C.dark; g.lineWidth = 3; g.stroke(); };
+  g.fillStyle = 'rgba(10,20,60,.28)'; K.rr(-w / 2, -h / 2 + h * 0.18, w, h, h * 0.3); g.fill();
+  if (i === 2) { box(-w / 2 - h * 0.9, -h * 0.2, h * 1.1, h * 0.4, h * 0.2, '#B9743A'); box(w / 2 - h * 0.2, -h * 0.2, h * 1.1, h * 0.4, h * 0.2, '#B9743A'); }
+  box(-w / 2, -h / 2, w, h, Math.min(h * 0.4, 14), col);
+  g.save(); K.rr(-w / 2, -h / 2, w, h, Math.min(h * 0.4, 14)); g.clip();
+  const n = 5; g.fillStyle = K.shade(col, -0.2); for (let k = 0; k < n; k++) { const q = ((k + (roll || 0) / (t.h * 0.63)) % n) / n * Math.PI, yy = -Math.cos(q) * h / 2, hh = Math.sin(q) * h * 0.09 + 0.5; if (i === 2) g.globalAlpha = al * 0.5; g.fillRect(-w / 2, yy - hh / 2, w, hh); } g.globalAlpha = al;
+  const gr = g.createLinearGradient(0, -h / 2, 0, h / 2); gr.addColorStop(0, 'rgba(255,255,255,.1)'); gr.addColorStop(0.3, 'rgba(255,255,255,.55)'); gr.addColorStop(0.55, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(20,10,40,.4)'); g.fillStyle = gr; g.fillRect(-w / 2, -h / 2, w, h); g.restore();
+  if (i >= 3) { const f = i === 3 ? '#DDE6F5' : '#5B6BD6', b = Math.max(5, h * 0.16); g.strokeStyle = C.dark; g.lineWidth = b + 5; g.lineJoin = 'round'; const L = () => { g.beginPath(); g.moveTo(-w / 2 - b * 0.3, 0); g.lineTo(-w / 2 - b * 0.3, h * 0.78); g.lineTo(w / 2 + b * 0.3, h * 0.78); g.lineTo(w / 2 + b * 0.3, 0); g.moveTo(0, h * 0.78); g.lineTo(0, h * 1.25); g.stroke(); }; L(); g.strokeStyle = f; g.lineWidth = b; L(); }
+  g.restore();
+}
+K.run(game);
+</script>
+</body>
+</html>

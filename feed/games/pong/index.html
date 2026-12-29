@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Блок-понг</title>
+</head>
+<body>
+<script src="../kit.js"></script>
+<script>
+'use strict';
+const K = Kit, { W, H, C } = K, g = K.g;
+const PW = 130, PH = 30, PY = 840, BY = 120, BR = 18, SPD = 720;
+let mine = 0, his = 0, wideT = 0, bonus = null, me, bot, ball, botSpd, serveT, aiX;
+function serve(toMe) {
+  ball = { x: W / 2, y: H / 2, vx: K.rand(-220, 220), vy: (toMe ? 1 : -1) * (520 + (mine + his) * 25), trail: [] };
+  serveT = 0.6;
+}
+K.run({
+  id: 'pong', title: { ru: 'Блок-понг', en: 'Block Pong' }, hint: { ru: 'Двигай платформу', en: 'Drag the paddle' }, gesture: 'drag', bg: ['#0E6BA8', '#2F9BFF'],
+  reset() { mine = his = 0; wideT = 0; bonus = null; me = { x: W / 2 }; bot = { x: W / 2 }; botSpd = 330; aiX = W / 2; serve(true); },
+  idle(dt) { bot.x = W / 2 + Math.sin(K.t * 1.7) * 140; me.x = W / 2 + Math.sin(K.t * 1.3 + 1) * 140; },
+  update(dt, inp) {
+    let tx = inp.down ? inp.x : null;
+    if (K.AUTO) tx = aiX;
+    if (tx != null) me.x += K.clamp(tx - me.x, -SPD * dt, SPD * dt);
+    else me.x += ((inp.right ? 1 : 0) - (inp.left ? 1 : 0)) * SPD * dt;
+    wideT = Math.max(0, wideT - dt); const MW = wideT > 0 ? 210 : PW; me.w = MW;
+    me.x = K.clamp(me.x, MW / 2, W - MW / 2);
+    if (!bonus && wideT <= 0 && Math.random() < dt * 0.16) bonus = { x: K.rand(80, W - 80), y: K.rand(380, 600) };
+    if (bonus && Math.hypot(ball.x - bonus.x, ball.y - bonus.y) < 48) { bonus = null; wideT = 8; K.sfx('powerup'); K.floatText(K.L('Широкая!', 'Wide!'), W / 2, 700, C.green); }
+    // бот гонится за мячом не идеально
+    const bt = ball.vy < 0 ? ball.x : W / 2;
+    bot.x += K.clamp(bt - bot.x, -botSpd * dt, botSpd * dt);
+    bot.x = K.clamp(bot.x, PW / 2, W - PW / 2);
+    if (serveT > 0) { serveT -= dt; return; }
+    ball.trail.push([ball.x, ball.y]); if (ball.trail.length > 8) ball.trail.shift();
+    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+    if (ball.x < BR) { ball.x = BR; ball.vx *= -1; }
+    if (ball.x > W - BR) { ball.x = W - BR; ball.vx *= -1; }
+    if (ball.vy > 0 && ball.y + BR > PY && ball.y < PY + PH && Math.abs(ball.x - me.x) < me.w / 2 + BR) {
+      ball.vy = -Math.abs(ball.vy) * 1.045; ball.vx = (ball.x - me.x) / (me.w / 2) * 420;
+      K.score++; K.sfx('bonk', { vol: 0.7 }); K.burst(ball.x, PY, C.yellow, 8, 200);
+    }
+    if (ball.vy < 0 && ball.y - BR < BY + PH && ball.y > BY && Math.abs(ball.x - bot.x) < PW / 2 + BR) {
+      ball.vy = Math.abs(ball.vy); ball.vx = (ball.x - bot.x) / (PW / 2) * 420 + K.rand(-60, 60);
+      K.sfx('bonk', { vol: 0.5, rate: 0.8 }); K.burst(ball.x, BY + PH, C.red, 8, 200);
+    }
+    if (ball.y < -40) { K.score += 5; mine++; K.sfx('success'); K.floatText(K.L('Гол! +5', 'Goal! +5'), W / 2, H / 2 - 80, C.yellow); K.shake(10); botSpd += 30; if (mine >= 3) { K.score += 15; K.confetti(); K.over({ win: true, title: { ru: 'Матч за тобой!', en: 'You win the match!' } }); return; } serve(true); }
+    if (ball.y > H + 40) { his++; K.sfx('bonk'); K.shake(12); if (his >= 3) K.over({ title: { ru: 'Матч за ботом', en: 'The bot wins' } }); else { K.floatText(mine + ' : ' + his, W / 2, H / 2 - 80, C.white, 60); serve(false); } }
+  },
+  ai() {
+    if (ball.vy > 0) {
+      // предсказываем точку прихода с отскоками
+      let x = ball.x, vx = ball.vx; const t = (PY - ball.y) / ball.vy;
+      x += vx * t; const span = W - 2 * BR;
+      x = ((x - BR) % (2 * span) + 2 * span) % (2 * span); x = x > span ? 2 * span - x : x; x += BR;
+      aiX = x + (bot.x > W / 2 ? -30 : 30);
+    } else aiX = W / 2;
+  },
+  revive() { his = 2; serve(false); },
+  draw() {
+    g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 6; g.setLineDash([24, 18]);
+    g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke(); g.setLineDash([]);
+    for (const [i, t] of ball.trail.entries()) { g.fillStyle = 'rgba(255,255,255,' + (i / 20) + ')'; g.beginPath(); g.arc(t[0], t[1], BR * 0.8, 0, 7); g.fill(); }
+    K.block(bot.x - PW / 2, BY, PW, PH, C.red);
+    K.block(me.x - (me.w || PW) / 2, PY, me.w || PW, PH, C.green);
+    if (bonus) { K.block(bonus.x - 26, bonus.y - 26, 52, 52, C.green, false, 14); K.icon('star', bonus.x, bonus.y - 3, 38); }
+    K.text(mine + ' : ' + his, W / 2, 176, 34, '#DCEBFF');
+    K.block(ball.x - BR, ball.y - BR, BR * 2, BR * 2, C.yellow, false, 6);
+  },
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Hover Racer</title>
+<link rel="stylesheet" href="app.css">
+<style>
+/* меню, пауза и итог — ленточные; вспышек по краям экрана нет (правило студии) */
+#start, #pause, #finish, #pauseBtn, #dbg, #speedfx { display: none !important; }
+/* сверху слева и справа — «домой» и «пауза» ленты */
+#hud { padding-left: 14px !important; padding-right: 14px !important; gap: 12px; }
+@media (max-aspect-ratio: 1/1) { #hud { top: 58px; } #lives { top: 128px !important; } }
+@media (min-aspect-ratio: 1/1) { #hud { padding-left: 74px !important; padding-right: 74px !important; } #lives { right: 74px !important; } }
+#itemBtn svg { font-size: 40px; display: block; margin: auto; color: #ffe060; }
+#itemBtn.empty { opacity: .35; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+    <div id="speedfx"></div>
+    <div id="hud">
+      <div class="hud-l"><div id="place">1/3</div><div id="time">0:00.00</div></div>
+      <div class="hud-bar"><i id="prog"></i></div>
+      <div class="hud-r"><span id="spd">0</span><small>км/ч</small></div>
+    </div>
+    <button id="pauseBtn" aria-label="Пауза">⏸</button>
+    <div id="lives">♥♥♥</div>
+    <button id="itemBtn" class="empty" aria-label="Бонус">·</button>
+    <div id="toast"></div>
+    <div id="countdown"></div>
+
+    <div id="start" class="overlay">
+      <div class="overlay-card tap">
+        <div class="hint-hand">👆</div>
+        <div class="big">Тяни влево-вправо</div>
+        <div class="small">газ сам · держись трассы · прыгай с трамплина</div>
+        <div class="cta">Нажми, чтобы начать</div>
+      </div>
+    </div>
+
+    <div id="pause" class="overlay" hidden>
+      <div class="overlay-card">
+        <div class="big">Пауза</div>
+        <button id="tg-sfx" class="toggle">Звук: <b>вкл</b></button>
+        <button id="tg-music" class="toggle">Музыка: <b>вкл</b></button>
+        <div class="row">
+          <button id="btnMenu" class="btn ghost">В меню</button>
+          <button id="btnResume" class="btn green">Продолжить</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="finish" class="overlay" hidden>
+      <div class="overlay-card">
+        <div class="big" id="finishTitle">Финиш</div>
+        <div class="small" id="finishTime"></div>
+        <div class="row"><button id="btnAgain" class="btn green">Ещё раз</button></div>
+      </div>
+    </div>
+
+    <div id="dbg" hidden></div>
+    <div id="boot">загрузка…</div>
+    
+<script type="module" src="app.js"></script>
+</body>
+</html>

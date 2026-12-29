@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Башня блоков</title>
+</head>
+<body>
+<script src="../kit.js"></script>
+<script>
+'use strict';
+const K = Kit, { W, H, C } = K, g = K.g;
+const BH = 46, BASE_Y = 820;
+let tower, cur, cam, camT, falls, aiErr, perf = 0;
+function colorAt(i) { return K.BRIGHT[i % K.BRIGHT.length]; }
+function newBlock() {
+  const top = tower[tower.length - 1];
+  const dir = tower.length % 2 ? 1 : -1;
+  cur = { x: dir > 0 ? -top.w : W, w: top.w, y: top.y - BH, vx: dir * (260 + Math.min(260, tower.length * 9)), col: colorAt(tower.length) };
+  aiErr = K.rand(-1, 1) * (Math.random() < 0.15 ? 26 : 6);
+}
+K.run({
+  id: 'stack', title: { ru: 'Башня блоков', en: 'Block Tower' }, hint: { ru: 'Тап — поставить блок', en: 'Tap to drop the block' }, gesture: 'tap', bg: ['#FF9F1C', '#FFE7A8'],
+  reset() {
+    tower = [{ x: W / 2 - 150, w: 300, y: BASE_Y, col: C.brick }];
+    falls = []; perf = 0; cam = 0; camT = 0; newBlock();
+  },
+  idle(dt) { cur.x += cur.vx * dt * 0.5; if (cur.x > W) cur.x = -cur.w; if (cur.x < -cur.w) cur.x = W; },
+  update(dt, inp) {
+    cur.x += cur.vx * dt;
+    if ((cur.vx > 0 && cur.x > W) || (cur.vx < 0 && cur.x + cur.w < 0)) cur.vx *= -1;
+    if (inp.taps.length) {
+      const top = tower[tower.length - 1];
+      let dx = cur.x - top.x;
+      if (Math.abs(dx) < 9) { dx = 0; cur.x = top.x; perf++; if (perf >= 3 && cur.w < 300) { cur.w = Math.min(300, cur.w + 24); cur.x = top.x - 12; top.x -= 12; top.w = cur.w; } K.sfx('star', { rate: 1 + Math.min(8, perf) * 0.06 }); K.floatText(K.L('Точно!', 'Perfect!') + (perf > 1 ? ' x' + perf : ''), W / 2, cur.y - 40, C.white); K.burst(W / 2, cur.y, C.white, 10, 220); } else { perf = 0; K.sfx('tap'); }
+      const l = Math.max(cur.x, top.x), r = Math.min(cur.x + cur.w, top.x + top.w);
+      if (r - l <= 0) { falls.push({ x: cur.x, y: cur.y, w: cur.w, vy: 0, col: cur.col }); K.over(); return; }
+      if (cur.x < l) falls.push({ x: cur.x, y: cur.y, w: l - cur.x, vy: 0, col: cur.col });
+      if (cur.x + cur.w > r) falls.push({ x: r, y: cur.y, w: cur.x + cur.w - r, vy: 0, col: cur.col });
+      tower.push({ x: l, w: r - l, y: cur.y, col: cur.col });
+      K.score++; K.shake(4);
+      camT = Math.max(0, (BASE_Y - cur.y) - 420);
+      newBlock();
+    }
+    for (const f of falls) { f.vy += 1800 * dt; f.y += f.vy * dt; }
+    falls = falls.filter((f) => f.y + cam < H + 200);
+  },
+  ai(inp, dt) {
+    const top = tower[tower.length - 1];
+    if (Math.abs(cur.x - (top.x + aiErr)) <= Math.abs(cur.vx) * dt * 0.55) inp.taps.push({ x: 0, y: 0 });
+  },
+  revive() { const t = tower[tower.length - 1]; t.x = K.clamp(t.x + t.w / 2 - 80, 0, W - 160); t.w = 160; newBlock(); },
+  draw() {
+    cam += (camT - cam) * 0.1;
+    g.save(); g.translate(0, cam);
+    { const v = K.view(), n = Math.ceil(Math.max(0, -v.x) / W); for (let i = -n; i <= n; i++) K.block(i * W, BASE_Y + BH, W, 200, C.base); }
+    for (const b of tower) K.block(b.x, b.y, b.w, BH, b.col);
+    { const b = tower[tower.length - 1], hx = b.x + b.w / 2, hy = b.y - 4 - Math.abs(Math.sin(K.t * 5)) * 5; K.block(hx - 13, hy - 24, 26, 26, K.skin.shirt, false, 4); K.block(hx - 15, hy - 48, 30, 26, K.skin.head, false, 6); g.fillStyle = C.dark; g.fillRect(hx - 8, hy - 39, 5, 7); g.fillRect(hx + 4, hy - 39, 5, 7); }
+    for (const f of falls) K.block(f.x, f.y, f.w, BH, f.col, false);
+    if (K.state !== 'over') K.block(cur.x, cur.y, cur.w, BH, cur.col);
+    g.restore();
+  },
+});
+</script>
+</body>
+</html>

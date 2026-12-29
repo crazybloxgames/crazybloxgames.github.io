@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Santa Sled Rush — demo</title>
+<link rel="stylesheet" href="app.css">
+<style>
+/* подсказка в узком окне — на всю ширину, не столбиком */
+.banner { width: max-content; max-width: min(88vw, 520px) !important; font-size: clamp(17px, 4.6vw, 24px) !important; }
+.capture #popups, .capture .banner { display: none; } /* живут по часам, а ролик пишется по шагам */
+/* меню, магазин, пауза и итог — ленточные; из игры остаётся сам забег */
+#overlay-start, #overlay-result, .hud-left, .hud-right, #debug-panel, .music-btn, .music-toast, .pause-btn, #race-hud { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe3f5; touch-action: none; user-select: none; -webkit-user-select: none; }
+</style>
+</head>
+<body>
+<div id="game-root" class="ny-light">
+    <canvas id="game-canvas"></canvas>
+    <div id="hud">
+      <div class="hud-left"><div class="pill"><span id="hud-lvl-prefix">LVL</span> <span id="hud-level">1</span></div></div>
+      <div class="hud-center">
+        <div class="progress-wrap"><div id="hud-progress-fill" class="progress-fill"></div><div class="progress-flag"><img class="ic" src="ui/icons/flag.svg" alt="" draggable="false"></div><div id="hud-raft" class="mark raft"></div></div>
+        <div id="hud-time" class="hud-time hidden"></div>
+      </div>
+      <div class="hud-right"><div class="pill coin-pill"><img class="ic" src="ui/icons/coin.svg" alt="" draggable="false"> <span id="hud-coins">0</span></div></div>
+    </div>
+    <div id="race-hud" class="race-hud hidden"></div>
+    <div id="log-counter" class="log-counter hidden"><span class="log-ico"><img class="ic" src="ui/icons/present.svg" alt="" draggable="false"></span><span id="hud-logs">0</span></div>
+      <div id="popups"></div>
+
+    <div id="overlay-start" class="overlay">
+      <div class="start-level" id="start-level">LEVEL 1</div>
+      <div class="start-sub" id="start-map-line"></div>
+      <!-- карточки меню как в Wall Smash Run (владелец 16.12): слева «Мастерская» и «Гараж», справа «Карта» -->
+      <button class="menu-card mc-ws" id="btn-ws"><img class="mc-ic" src="ui/icons/hammer.svg" alt="" draggable="false"><i class="mc-dot hidden" id="ws-dot"></i><b id="start-ws-btn">WORKSHOP</b></button>
+      <button class="menu-card mc-garage" id="btn-garage"><img class="mc-ic" src="ui/icons/sled.svg" alt="" draggable="false"><b id="start-garage-btn">GARAGE</b></button>
+      <button class="menu-card mc-map" id="btn-map"><img class="mc-ic" src="ui/icons/map.svg" alt="" draggable="false"><b id="start-map-btn">MAP</b></button>
+      <div class="start-bonus hidden" id="start-bonus"></div>
+      <div class="drag-hint">
+        <div class="drag-track"><div class="drag-hand"><img class="ic" src="ui/icons/hand.svg" alt="" draggable="false"></div></div>
+        <div class="drag-text" id="lbl-drag">DRAG TO STEER</div>
+        <div class="drag-sub" id="lbl-drag-sub">Swipe / Mouse / A-D / Arrows</div>
+      </div>
+      <button id="btn-start" class="action-btn">PLAY</button>
+    </div>
+
+    <div id="overlay-result" class="overlay modal-backdrop hidden">
+      <!-- окно результата — UI-пак newyear (@ui #620): лента, огоньки-звёзды, добыча, rewarded, главная кнопка -->
+      <div class="ny-panel ny-window result-ny" id="result-card">
+        <div class="ny-head"><span class="ribbon-wrap"><span id="result-badge" class="ribbon">CAMP REACHED!</span></span></div>
+        <div id="result-crew" class="ny-stars"></div>
+        <div id="result-sub" class="result-sub"></div>
+        <div class="ny-loot">
+          <div class="item" title="gifts"><img src="ui/icons/present.svg" alt=""><span id="result-logs">0</span></div>
+          <div class="item" title="houses"><img src="ui/icons/house.svg" alt=""><span id="result-mult">×1</span></div>
+          <div class="item" title="coins"><img src="ui/icons/coin.svg" alt=""><span id="result-coins">+0</span></div>
+        </div>
+        <span id="lbl-stat-logs" hidden></span><span id="lbl-stat-mult" hidden></span><span id="lbl-stat-crew" hidden></span><span id="lbl-stat-coins" hidden></span>
+        <button id="result-goal" class="result-goal hidden"></button>
+        <button id="btn-lanterns" class="btn purple lantern-btn hidden"></button>
+        <div class="ny-row"><span class="snowy block grow"><button id="btn-result" class="btn big ny-main">NEXT</button></span></div>
+      </div>
+    </div>
+
+    <div id="debug-panel" class="debug-panel hidden">
+      <div class="dbg-head"><button id="dbg-toggle">DBG</button><span id="dbg-fps">FPS --</span></div>
+      <div id="dbg-body" class="dbg-body"></div>
+    </div>
+  </div>
+  
+<script type="module" src="app.js"></script>
+</body>
+</html>

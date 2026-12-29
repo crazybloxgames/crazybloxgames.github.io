@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Выше облаков</title>
+</head>
+<body>
+<script src="../kit.js"></script>
+<script>
+'use strict';
+const K = Kit, { W, H, C } = K, g = K.g;
+const PW = 116, PH = 28, JUMP = -980, GRAV = 1750, MOVE = 520;
+let p, plats, camY, topY, steer, tilt = 0;
+addEventListener('deviceorientation', (e) => { if (e.gamma != null) tilt = K.clamp(e.gamma / 25, -1, 1); });
+let lava = 0, nPl = 0; // лава поднимается: стоять на месте нельзя
+function addPlat(y) {
+  const w = nPl++ < 5 ? 176 : PW;
+  const moving = K.score > 15 && Math.random() < 0.3;
+  plats.push({ x: K.rand(10, W - w - 10), y, w, col: K.pick(K.BRIGHT), vx: moving ? K.pick([-90, 90]) : 0 });
+}
+K.run({
+  id: 'hop-up', title: { ru: 'Выше облаков', en: 'Above the Clouds' }, hint: { ru: 'Держи слева или справа', en: 'Hold left or right' }, gesture: 'drag', bg: ['#3D7BFF', '#BDE6FF'],
+  reset() {
+    p = { x: W / 2, y: 760, vy: JUMP, vx: 0 };
+    nPl = 0; lava = 1180; plats = [{ w: 176, x: W / 2 - 88, y: 820, col: C.green, vx: 0 }];
+    camY = 0; topY = 820; steer = 0;
+    while (topY > -200) { topY -= K.rand(110, 150); addPlat(topY); }
+  },
+  idle() { p.y = 760 + Math.sin(K.t * 4) * 30; },
+  update(dt, inp) {
+    let dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+    if (inp.down) dir = inp.x < W / 2 ? -1 : 1;
+    if (!dir && Math.abs(tilt) > 0.15) dir = tilt;
+    if (K.AUTO) dir = steer;
+    p.vx += (dir * MOVE - p.vx) * Math.min(1, dt * 10);
+    p.x += p.vx * dt;
+    if (p.x < -30) p.x += W + 60; if (p.x > W + 30) p.x -= W + 60;
+    const py0 = p.y;
+    p.vy += GRAV * dt; p.y += p.vy * dt;
+    for (const pl of plats) {
+      pl.x += pl.vx * dt; if (pl.x < 0 || pl.x > W - pl.w) pl.vx *= -1;
+      if (p.vy > 0 && py0 + 26 <= pl.y && p.y + 26 >= pl.y && p.x > pl.x - 18 && p.x < pl.x + pl.w + 18) {
+        p.y = pl.y - 26; p.vy = JUMP; K.sfx('tap', { rate: 1.1 }); K.burst(p.x, pl.y, pl.col, 6, 160);
+      }
+    }
+    const want = p.y - 380;
+    if (want < camY) camY = want;
+    K.score = Math.max(K.score, Math.floor((760 - p.y) / 60));
+    while (topY > camY - 200) { topY -= K.rand(115, 160 + Math.min(40, K.score)); addPlat(topY); }
+    plats = plats.filter((pl) => pl.y < camY + H + 50);
+    lava = Math.min(lava - (44 + Math.min(95, K.runT * 2.2)) * dt, camY + H + 160);
+    if (p.y > lava - 14 || p.y - camY > H + 60) { K.sfx('bonk'); K.burst(p.x, Math.min(p.y, camY + H - 30), C.orange, 22); K.over(); }
+  },
+  ai() {
+    let t;
+    const below = plats.filter((pl) => pl.y > p.y + 20 && pl.y < p.y + 400).sort((a, b) => a.y - b.y);
+    const above = plats.filter((pl) => pl.y < p.y - 30 && pl.y > p.y - 230).sort((a, b) => b.y - a.y);
+    if (p.vy < -250 && above.length) t = above[0]; else t = (p.vy > 0 && below[0]) || above[0] || below[0];
+    if (!t) { steer = 0; return; }
+    const dx = t.x + (t.w || PW) / 2 - p.x;
+    steer = Math.abs(dx) < 14 ? 0 : K.clamp(dx / 60, -1, 1);
+  },
+  revive() { lava = camY + 1350; plats.push({ w: 176, x: W / 2 - 88, y: camY + 780, col: C.green, vx: 0 }); p.x = W / 2; p.y = camY + 700; p.vx = 0; p.vy = JUMP * 1.15; },
+  draw() {
+    g.save(); g.translate(0, -camY);
+    // облака по высоте
+    for (let i = Math.floor(camY / 300) - 1; i < Math.floor(camY / 300) + 5; i++) {
+      const x = ((i * 197) % W + W) % W, y = i * 300 + 120;
+      g.fillStyle = 'rgba(255,255,255,0.75)';
+      for (const [dx, dy, r] of [[0, 0, 36], [40, -14, 44], [84, 0, 34]]) { g.beginPath(); g.arc(x + dx - 40, y + dy, r, 0, 7); g.fill(); }
+    }
+    for (const pl of plats) K.block(pl.x, pl.y, pl.w, PH, pl.col);
+    const lv = K.view(); if (lava < camY + H + 40) { g.fillStyle = '#FF5A1F'; g.beginPath(); g.moveTo(lv.x, lava + 900); for (let x = lv.x; x <= lv.x + lv.w + 20; x += 20) g.lineTo(x, lava + Math.sin(x / 40 + K.t * 4) * 8); g.lineTo(lv.x + lv.w + 20, lava + 900); g.fill(); g.fillStyle = '#FFD60A'; for (let i = 0; i < 7; i++) g.fillRect(((i * 97 + K.t * 40) % W), lava + 22 + (i * 31) % 60, 22, 9); }
+    g.save(); g.translate(p.x, p.y);
+    const sq = K.clamp(1 + p.vy / 4000, 0.8, 1.2);
+    g.scale(1 / sq, sq);
+    K.block(-24, -26, 48, 52, K.skin.shirt, false, 10);
+    g.fillStyle = '#fff'; g.fillRect(-14, -14, 11, 12); g.fillRect(4, -14, 11, 12);
+    g.fillStyle = C.dark; g.fillRect(-10 + (p.vx > 0 ? 3 : 0), -10, 5, 7); g.fillRect(8 + (p.vx > 0 ? 3 : 0), -10, 5, 7);
+    g.fillRect(-8, 6, 16, 4);
+    g.restore();
+    g.restore();
+  },
+});
+</script>
+</body>
+</html>

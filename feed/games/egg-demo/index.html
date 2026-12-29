@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Egg Tsunami Escape</title>
+<link rel="stylesheet" href="ui/glossy/crazyblox-glossy.css">
+<link rel="stylesheet" href="app.css">
+<style>
+/* от игры остаётся забег: меню, база, магазин, пауза и итог — в полной версии или ленточные */
+.overlay, .overlay-start, #debug-panel, .hud-top, .hatch-hint, .base-banner { display: none !important; }
+/* сверху слева и справа — «домой» и «пауза» ленты */
+@media (max-aspect-ratio: 1/1) { #hud { top: 44px !important; } .hud-progress-wrap { padding: 0 12px; } }
+body.land .hud-sub { margin-top: 62px; }
+.progress-wave { width: 18px; height: 18px; border-radius: 50% 0 50% 50%; background: #2F9BFF; border: 3px solid var(--ink); transform: translate(-50%, -50%) rotate(-45deg) !important; }
+.drop { width: 16px; height: 16px; border-radius: 50% 0 50% 50%; background: #2F9BFF; border: 3px solid var(--ink); transform: rotate(-45deg); }
+.power-ico { width: 26px; height: 26px; }
+html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.capture #float-layer { display: none; } /* живёт по часам, а ролик пишется по шагам */
+</style>
+</head>
+<body>
+<div id="app">
+      <canvas id="game" aria-label="Egg Tsunami Escape"></canvas>
+
+      <!-- Danger vignette, lens spray & floating feedback layer -->
+      <div id="danger-vignette"></div>
+      <div id="water-drops"></div>
+      <div id="speed-lines"></div>
+      <div id="float-layer"></div>
+
+      <!-- Top HUD -->
+      <div id="hud">
+        <div class="hud-top">
+          <div class="pill hud-coins" title="Coins">
+            <img src="./ui/glossy/coin.svg" alt="" />
+            <b id="hud-coins">0</b>
+          </div>
+          <div class="hud-right">
+            <button id="btn-collection" class="pill hud-pets" type="button" title="Pets">
+              <img id="hud-pets-ico" src="data:," alt="" />
+              <b id="hud-index">0/15</b>
+            </button>
+            <button id="btn-settings" class="btn sq blue hud-sq" type="button" title="Pause"><img src="./ui/glossy/pause.svg" alt="" /></button>
+          </div>
+        </div>
+
+        <div class="hud-progress-wrap">
+          <div class="hud-level-row">
+            <span id="hud-level" class="lvl-chip">LVL 1</span>
+            <span id="hud-zone-name" class="t-thin zone-name">Sunny Pier</span>
+          </div>
+          <div class="progress-track">
+            <i id="progress-fill" class="progress-fill"></i>
+            <span id="progress-wave" class="progress-wave" title="Tsunami"></span>
+            <span id="progress-player" class="progress-player"></span>
+            <img class="progress-bunker" src="./ui/glossy/home.svg" alt="" />
+          </div>
+        </div>
+
+        <div id="hud-run-stats" class="hud-sub" hidden>
+          <div class="chip stat-eggs">
+            <span class="egg-dot"></span>
+            <b id="hud-egg-count">1</b>
+            <span id="hud-rarity-badge" class="rarity-badge">Common</span>
+          </div>
+          <div id="hud-power-chip" class="chip stat-power" title="Power">
+            <img class="power-ico" src="./ui/glossy/dumbbell.svg" alt="">
+            <b id="hud-power">1</b>
+          </div>
+          <div id="hud-wave-chip" class="chip stat-wave">
+            <i class="drop"></i>
+            <b id="hud-wave-dist">18m</b>
+          </div>
+        </div>
+      </div>
+
+      <!-- Start / main screen -->
+      <div id="overlay-start" class="overlay overlay-start">
+        <button id="btn-quests" class="btn sq yellow quests-btn" type="button" title="Quests">
+          <img src="./ui/glossy/flag.svg" alt="" /><i id="quest-dot" class="dock-dot" hidden></i>
+        </button>
+        <div class="start-plaques">
+          <div id="quest-bar" class="plaque quest-plaque" hidden>
+            <img class="pl-ico" src="./ui/glossy/flag.svg" alt="" />
+            <div class="pl-txt">
+              <span id="lbl-quest-tag" class="pl-tag">QUEST</span>
+              <b id="quest-text">Reach the Bunker 1 time</b>
+            </div>
+            <span id="quest-prog" class="pl-prog">0/1</span>
+            <button id="btn-quest-claim" class="btn sm yellow pl-btn" type="button" hidden>+80</button>
+          </div>
+          <div id="base-income-bar" class="plaque income-plaque" hidden>
+            <img class="pl-ico" src="./ui/glossy/income.svg" alt="" />
+            <div class="pl-txt">
+              <span id="lbl-base-income" class="pl-tag">BASE</span>
+              <b id="base-income-rate">+0/s</b>
+            </div>
+            <button id="btn-ad-x2-income" class="btn sm purple pl-btn" type="button"><img src="./ui/glossy/video.svg" alt="" /><span>×2</span></button>
+            <button id="btn-collect-base" class="btn sm green pl-btn" type="button"><img src="./ui/glossy/coin.svg" alt="" /><span id="collect-amount">+0</span></button>
+          </div>
+        </div>
+
+        <div class="start-header">
+          <div class="game-badge" id="game-badge">EGG GATE RUN</div>
+          <h1 class="logo" id="game-title">
+            <span class="grad-title white"><span class="stroke" id="title-top-s">EGG TSUNAMI</span><span class="fill" id="title-top">EGG TSUNAMI</span></span>
+            <span class="grad-title"><span class="stroke" id="title-bot-s">ESCAPE!</span><span class="fill" id="title-bot">ESCAPE!</span></span>
+          </h1>
+        </div>
+
+        <div class="start-cta" id="start-drag-hint">
+          <div class="drag-track"><img class="drag-hand" src="./ui/glossy/hand.svg" alt="" /></div>
+          <div class="drag-label t" id="drag-label">HOLD &amp; DRAG</div>
+          <div class="drag-sub" id="drag-sub">Swipe / Mouse / A-D • Reach the Bunker!</div>
+        </div>
+
+        <div class="start-dock">
+          <button id="dock-upgrades" class="btn blue dock-btn" type="button">
+            <img src="./ui/glossy/arrow-up.svg" alt="" /><span id="lbl-dock-upgrades">Upgrades</span>
+            <i id="dock-upg-dot" class="dock-dot" hidden></i>
+          </button>
+          <button id="dock-pets" class="btn orange dock-btn" type="button">
+            <img id="dock-pets-ico" class="pet-ico" src="data:," alt="" /><span id="lbl-dock-pets">Pets</span>
+            <i id="dock-pets-count" class="dock-badge">0/15</i>
+          </button>
+          <button id="dock-shop" class="btn purple dock-btn" type="button">
+            <img src="./ui/glossy/skins.svg" alt="" /><span id="lbl-dock-shop">Shop</span>
+          </button>
+          <button id="btn-ad-rare-start" class="btn green dock-btn" type="button">
+            <img src="./ui/glossy/video.svg" alt="" /><span id="lbl-rare-start">Rare egg</span>
+          </button>
+        </div>
+
+        <div id="upgrades-sheet" class="sheet panel" hidden>
+          <div class="sheet-head">
+            <div class="ribbon blue sheet-ribbon" id="lbl-upgrades-title">UPGRADES</div>
+            <button id="btn-close-upgrades" class="btn sq red close-x" type="button"><img src="./ui/glossy/close.svg" alt="" /></button>
+          </div>
+          <div class="upgrades-bar">
+            <button id="upg-speed" class="upg-card" type="button">
+              <span class="upg-ico"></span>
+              <span class="upg-name" id="lbl-upg-speed">Base Speed</span>
+              <span class="upg-lvl" id="upg-speed-lvl">Lv.1</span>
+              <span class="upg-cost"><img src="./ui/glossy/coin.svg" alt="" /><b id="upg-speed-cost">50</b></span>
+            </button>
+            <button id="upg-luck" class="upg-card" type="button">
+              <span class="upg-ico"></span>
+              <span class="upg-name" id="lbl-upg-luck">Start Luck</span>
+              <span class="upg-lvl" id="upg-luck-lvl">Lv.1</span>
+              <span class="upg-cost"><img src="./ui/glossy/coin.svg" alt="" /><b id="upg-luck-cost">75</b></span>
+            </button>
+            <button id="upg-power" class="upg-card" type="button">
+              <span class="upg-ico"></span>
+              <span class="upg-name" id="lbl-upg-power">Power</span>
+              <span class="upg-lvl" id="upg-power-lvl">Lv.1</span>
+              <span class="upg-cost"><img src="./ui/glossy/coin.svg" alt="" /><b id="upg-power-cost">120</b></span>
+            </button>
+            <button id="upg-income" class="upg-card" type="button">
+              <span class="upg-ico"></span>
+              <span class="upg-name" id="lbl-upg-income">Egg Value</span>
+              <span class="upg-lvl" id="upg-income-lvl">Lv.1</span>
+              <span class="upg-cost"><img src="./ui/glossy/coin.svg" alt="" /><b id="upg-income-cost">60</b></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hatching / base hint -->
+      <button id="hatch-hint" class="hatch-hint" type="button" hidden>SKIP ▶</button>
+      <div id="base-banner" class="base-banner" hidden>
+        <div class="ribbon green" id="base-banner-title">PETS MOVE TO YOUR BASE!</div>
+        <div class="base-banner-sub t-thin" id="base-banner-sub">They earn coins every second</div>
+      </div>
+
+      <!-- World / boss banners -->
+      <div id="newworld-banner" class="big-banner" hidden>
+        <div class="ribbon purple" id="newworld-title">NEW WORLD!</div>
+        <div class="t big-banner-name" id="newworld-name">World 2</div>
+      </div>
+      <div id="boss-banner" class="big-banner boss" hidden>
+        <div class="ribbon red" id="boss-title">BOSS WAVE!</div>
+        <div class="t-thin big-banner-sub" id="boss-sub">Mega-tsunami: x2 coins + Epic egg</div>
+      </div>
+
+      <!-- Result: 3D showcase of the best pet + summary -->
+      <div id="overlay-win" class="overlay overlay-win" hidden>
+        <div class="win-top">
+          <div class="ribbon green" id="win-banner">SAFE IN BUNKER!</div>
+        </div>
+        <div class="win-stage">
+          <div class="showcase-label">
+            <span id="win-pet-tier" class="tier-chip">EPIC</span>
+            <b id="win-pet-name" class="t win-pet-name">Pet</b>
+            <span id="win-pet-note" class="win-pet-note t-thin">New pet on your base!</span>
+          </div>
+        </div>
+        <div class="win-card panel">
+          <div class="win-row" id="win-row">
+            <span class="win-row-pets"><img src="./ui/glossy/chest-open.svg" alt="" /><b id="win-pets-count">+0</b></span>
+            <span class="win-row-income"><img src="./ui/glossy/income.svg" alt="" /><b id="win-income-from">0</b><i>→</i><b id="win-income-to" class="up">0</b><em id="lbl-per-sec">/s</em></span>
+          </div>
+          <div id="hatch-grid" class="hatch-grid"></div>
+          <div id="win-extra" class="win-extra" hidden></div>
+          <div class="win-coins-row">
+            <img src="./ui/glossy/coin.svg" alt="" /><b id="win-coins">+0</b>
+          </div>
+          <!-- Step 1: reward — a running multiplier, the ad button is the one you want to press -->
+          <div id="win-reward" class="win-reward">
+            <div class="mult-bar" id="mult-bar">
+              <span class="mseg m2">×2</span><span class="mseg m3">×3</span><span class="mseg m5">×5</span><span class="mseg m3">×3</span><span class="mseg m2">×2</span>
+              <i class="mult-needle" id="mult-needle"></i>
+            </div>
+            <button id="btn-ad-x2-coins" class="btn big green ad-hero" type="button" aria-label="Watch ad"><img src="./ui/glossy/video.svg" alt="" /><b id="ad-mult-label">×3</b></button>
+            <button id="btn-win-claim" class="win-claim" type="button"><span id="lbl-win-claim">Claim 0</span></button>
+          </div>
+          <!-- Step 2: navigation -->
+          <div id="win-nav" class="win-nav" hidden>
+            <div class="win-buttons">
+              <button id="btn-win-collection" class="btn orange" type="button"><img src="./ui/glossy/chest.svg" alt="" /><span id="lbl-win-collection">Pets</span></button>
+            </div>
+            <button id="btn-next" class="btn big green next-btn" type="button"><span id="lbl-next">NEXT</span><img src="./ui/glossy/play.svg" alt="" /></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lose -->
+      <div id="overlay-lose" class="overlay overlay-modal" hidden>
+        <div class="modal-card panel lose-card">
+          <div class="ribbon red modal-ribbon" id="lose-title">WASHED AWAY!</div>
+          <div class="lose-ico"></div>
+          <p class="lose-desc" id="lose-desc">The Tsunami caught up!</p>
+          <div class="lose-stats">
+            <span class="chip"><img src="./ui/glossy/flag.svg" alt="" /><b id="lose-progress">0%</b></span>
+            <span class="chip"><img src="./ui/glossy/coin.svg" alt="" /><b id="lose-coins">+10</b></span>
+          </div>
+          <button id="btn-ad-save-eggs" class="btn purple wide" type="button"><img src="./ui/glossy/video.svg" alt="" /><span id="lbl-save-eggs">SAVE EGGS</span></button>
+          <button id="btn-retry" class="btn big orange wide" type="button"><img src="./ui/glossy/retry.svg" alt="" /><span id="lbl-retry">TRY AGAIN</span></button>
+        </div>
+      </div>
+
+      <!-- Pets collection -->
+      <div id="overlay-collection" class="overlay overlay-modal" hidden>
+        <div class="modal-card panel collection-card">
+          <div class="collection-head">
+            <div class="ribbon modal-ribbon" id="col-title">PETS</div>
+            <button id="btn-close-collection" class="btn sq red close-x" type="button"><img src="./ui/glossy/close.svg" alt="" /></button>
+          </div>
+          <div class="col-progress">
+            <div class="bar gold col-bar"><i id="col-bar-fill"></i></div>
+            <b id="col-count" class="col-count">0/15</b>
+          </div>
+          <div class="col-bonus" id="col-bonus"><img src="./ui/glossy/trophy.svg" alt="" /><span id="col-bonus-text">Full collection: +50% base income</span></div>
+          <div id="collection-grid" class="collection-grid"></div>
+        </div>
+      </div>
+
+      <!-- Settings: sound, language, debug (debug row hidden in release builds) -->
+      <div id="overlay-settings" class="overlay overlay-modal" hidden>
+        <div class="modal-card panel settings-card">
+          <div class="ribbon blue modal-ribbon" id="settings-title">PAUSED</div>
+          <div class="set-row">
+            <img src="./ui/glossy/sound.svg" alt="" id="set-sound-ico" />
+            <span id="lbl-set-sound">Sound</span>
+            <button id="btn-mute" class="toggle" type="button" role="switch" aria-checked="true"><i></i></button>
+          </div>
+          <div class="set-row">
+            <span class="set-flag"></span>
+            <span id="lbl-set-music">Music</span>
+            <button id="btn-music" class="toggle" type="button" role="switch" aria-checked="true"><i></i></button>
+          </div>
+          <div class="set-row">
+            <span class="set-flag">Aa</span>
+            <span id="lbl-set-lang">Language</span>
+            <button id="btn-lang" class="btn sm blue set-lang" type="button"><span>EN</span></button>
+          </div>
+          <div class="set-row" id="set-debug-row">
+            <span class="set-flag"></span>
+            <span id="lbl-set-debug">Debug</span>
+            <button id="btn-debug" class="toggle" type="button" role="switch" aria-checked="false"><i></i></button>
+          </div>
+          <div id="ad-test" class="ad-test" hidden>
+            <button id="btn-test-rewarded" class="btn sm orange" type="button"><span>Rewarded</span></button>
+            <button id="btn-test-inter" class="btn sm orange" type="button"><span>Interstitial</span></button>
+            <button id="btn-test-rewarded-3s" class="btn sm orange" type="button"><span>⏱ Rewarded 3 с</span></button>
+            <button id="btn-test-inter-3s" class="btn sm orange" type="button"><span>⏱ Interstitial 3 с</span></button>
+          </div>
+          <div class="pause-actions">
+            <button id="btn-pause-menu" class="btn blue pause-btn" type="button"><img src="./ui/glossy/home.svg" alt="" /><span id="lbl-pause-menu">MENU</span></button>
+            <button id="btn-resume" class="btn green pause-btn" type="button"><img src="./ui/glossy/play.svg" alt="" /><span id="lbl-resume">CONTINUE</span></button>
+          </div>
+          <div class="build-version"></div>
+        </div>
+      </div>
+
+      <!-- Shop: 3D preview of the hero + panel with tabs and one scrollable row of skin cards -->
+      <div id="overlay-shop" class="overlay overlay-shop" hidden>
+        <div class="viewer-top shop-top">
+          <button id="btn-shop-back" class="btn sq blue close-x" type="button"><img src="./ui/glossy/arrow-up.svg" alt="" class="back-ico" /></button>
+          <div class="pill shop-coins"><img src="./ui/glossy/coin.svg" alt="" /><b id="shop-coins">0</b></div>
+        </div>
+        <div class="shop-stage"></div>
+        <div class="shop-panel panel">
+          <div class="ribbon purple modal-ribbon" id="shop-title">SHOP</div>
+          <div class="shop-tabs">
+            <button class="shop-tab active" type="button" data-tab="heroes" id="tab-heroes">Heroes</button>
+            <button class="shop-tab" type="button" data-tab="eggs" id="tab-eggs">Eggs</button>
+          </div>
+          <div class="shop-body">
+            <div class="shop-pane" id="pane-heroes">
+              <div class="shop-sel">
+                <b id="shop-skin-name">Runner</b>
+                <span id="shop-skin-status" class="shop-status">Equipped</span>
+              </div>
+              <div class="shop-actions">
+                <button id="btn-skin-buy" class="btn green" type="button"><img src="./ui/glossy/coin.svg" alt="" /><span id="shop-price">0</span></button>
+                <button id="btn-skin-ad" class="btn purple" type="button"><img src="./ui/glossy/video.svg" alt="" /><span id="shop-ads">0/3</span></button>
+                <button id="btn-skin-equip" class="btn blue" type="button"><span id="lbl-skin-equip">Equip</span></button>
+                <div id="shop-lock" class="shop-lock"><img src="./ui/glossy/lock.svg" alt="" /><span id="shop-lock-text">Reach level 25</span></div>
+              </div>
+              <div class="skin-row" id="skin-row"></div>
+            </div>
+            <div class="shop-pane" id="pane-eggs" hidden>
+              <div class="shop-sel">
+                <b id="egg-name">Rare Egg</b>
+                <span id="egg-status" class="shop-status">1/3</span>
+              </div>
+              <div class="shop-actions">
+                <button id="btn-egg-buy" class="btn green" type="button"><img src="./ui/glossy/coin.svg" alt="" /><span id="egg-price">0</span></button>
+                <div id="egg-done" class="shop-lock" hidden><img src="./ui/glossy/check.svg" alt="" /><span id="lbl-egg-done">All collected</span></div>
+              </div>
+              <div class="skin-row egg-row" id="egg-row"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3D pet viewer -->
+      <div id="overlay-viewer" class="overlay overlay-viewer" hidden>
+        <div class="viewer-top">
+          <button id="btn-viewer-back" class="btn sq blue close-x" type="button"><img src="./ui/glossy/arrow-up.svg" alt="" class="back-ico" /></button>
+        </div>
+        <div class="viewer-stage"></div>
+        <div class="viewer-card panel">
+          <span id="viewer-tier" class="tier-chip">EPIC</span>
+          <b id="viewer-name" class="viewer-name">Pet</b>
+          <div class="viewer-stats">
+            <span class="chip"><img src="./ui/glossy/income.svg" alt="" /><b id="viewer-income">+8/s</b></span>
+            <span class="chip" id="viewer-state-chip"><img src="./ui/glossy/check.svg" alt="" /><b id="viewer-state">On base</b></span>
+          </div>
+          <div class="viewer-anim">
+            <button id="btn-anim-idle" class="btn sm blue" type="button">Idle</button>
+            <button id="btn-anim-happy" class="btn sm yellow" type="button">Happy</button>
+            <button id="btn-anim-run" class="btn sm orange" type="button">Run</button>
+          </div>
+          <button id="btn-take-pet" class="btn big green wide" type="button"><img src="./ui/glossy/play.svg" alt="" /><span id="lbl-take-pet">TAKE WITH ME</span></button>
+        </div>
+      </div>
+
+      <!-- Debug Panel (?debug=1) -->
+      <div id="debug-panel" hidden>
+        <div class="dbg-row">
+          <b>DEBUG</b>
+          <span id="dbg-fps">60 FPS</span>
+          <span id="dbg-state">READY</span>
+        </div>
+        <div class="dbg-row">
+          <button id="dbg-prev-lvl" type="button">Lvl-</button>
+          <button id="dbg-next-lvl" type="button">Lvl+</button>
+          <button id="dbg-mythic" type="button">+Mythic</button>
+          <button id="dbg-secret" type="button">+Secret</button>
+        </div>
+        <div class="dbg-row">
+          <button id="dbg-coins" type="button">+500</button>
+          <button id="dbg-eggs8" type="button">8 Eggs</button>
+          <button id="dbg-skin" type="button">Skin</button>
+          <button id="dbg-cutscene" type="button">Cutscene</button>
+          <button id="dbg-tiers" type="button">4 Tiers</button>
+          <button id="dbg-wave-close" type="button">Wave Near</button>
+          <button id="dbg-to-bunker" type="button">To Bunker</button>
+          <button id="dbg-slowmo" type="button">Slow-mo test</button>
+        </div>
+      </div>
+    </div>
+
+    
+<script type="module" src="app.js"></script>
+</body>
+</html>

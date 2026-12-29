@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Студ-змей</title>
+</head>
+<body>
+<script src="../kit.js"></script>
+<script>
+'use strict';
+const K = Kit, { W, H, C } = K, g = K.g;
+const CS = 45, COLS = 12, ROWS = 17, OX = 0, OY = 150;
+const DIRS = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] };
+let q = [], ghost = 0, power = null, snake, dir, nextDir, apple, stepT, stepDur;
+function free(x, y, body) { return x >= 0 && y >= 0 && x < COLS && y < ROWS && !body.some((s) => s.x === x && s.y === y); }
+function placeApple() { do { apple = { x: K.irand(0, COLS - 1), y: K.irand(0, ROWS - 1) }; } while (!free(apple.x, apple.y, snake)); }
+function flood(x, y, body) {
+  const seen = new Set(), q = [[x, y]]; let n = 0;
+  while (q.length && n < 120) {
+    const [cx, cy] = q.pop(), k = cx + ',' + cy;
+    if (seen.has(k) || !free(cx, cy, body)) continue;
+    seen.add(k); n++;
+    for (const d of Object.values(DIRS)) q.push([cx + d[0], cy + d[1]]);
+  }
+  return n;
+}
+const OPP = { u: 'd', d: 'u', l: 'r', r: 'l' };
+K.run({
+  id: 'snake', title: { ru: 'Студ-змей', en: 'Stud Snake' }, hint: { ru: 'Свайпай или жми стрелки', en: 'Swipe or use arrows' }, gesture: 'swipe', bg: ['#1E7A2E', '#2E9A3C'],
+  reset() {
+    q = []; ghost = 0; power = null; snake = [{ x: 5, y: 9 }, { x: 4, y: 9 }, { x: 3, y: 9 }];
+    dir = 'r'; nextDir = 'r'; stepT = 0; stepDur = 0.14; placeApple();
+  },
+  update(dt, inp) {
+    ghost = Math.max(0, ghost - dt);
+    if (inp.swipe && q.length < 2) { const l = q.length ? q[q.length - 1] : dir; if (inp.swipe !== OPP[l] && inp.swipe !== l) q.push(inp.swipe); }
+    stepT += dt;
+    if (stepT < stepDur) return;
+    stepT -= stepDur;
+    if (q.length) dir = q.shift();
+    const h = snake[0], nx = h.x + DIRS[dir][0], ny = h.y + DIRS[dir][1];
+    if (!free(nx, ny, ghost > 0 ? [] : snake.slice(0, -1))) { K.burst(OX + h.x * CS + CS / 2, OY + h.y * CS + CS / 2, C.yellow, 24); K.sfx('bonk'); K.over(); return; }
+    snake.unshift({ x: nx, y: ny });
+    if (power && nx === power.x && ny === power.y) { power = null; ghost = 4; K.sfx('powerup'); K.floatText(K.L('Сквозь хвост!', 'Ghost tail!'), 270, 300, C.white, 38); }
+    if (nx === apple.x && ny === apple.y) {
+      K.score++; if (K.score % 7 === 0 && !power) { do { power = { x: K.irand(0, COLS - 1), y: K.irand(0, ROWS - 1) }; } while (!free(power.x, power.y, snake)); } K.sfx('pickup'); K.burst(OX + nx * CS + CS / 2, OY + ny * CS + CS / 2, C.red, 14);
+      stepDur = Math.max(0.075, stepDur - 0.004); placeApple();
+    } else snake.pop();
+  },
+  ai(inp) {
+    const h = snake[0];
+    let best = null, bestV = -1e9;
+    for (const d of ['u', 'd', 'l', 'r']) {
+      if (d === OPP[dir]) continue;
+      const nx = h.x + DIRS[d][0], ny = h.y + DIRS[d][1];
+      const body = snake.slice(0, -1);
+      if (!free(nx, ny, body)) continue;
+      const space = flood(nx, ny, [{ x: nx, y: ny }, ...body]);
+      const v = (space < snake.length + 2 ? -1000 + space : 0) - (Math.abs(nx - apple.x) + Math.abs(ny - apple.y)) * 3;
+      if (v > bestV) { bestV = v; best = d; }
+    }
+    if (best && best !== dir) inp.swipe = best;
+  },
+  revive() { snake = [{ x: 5, y: 9 }, { x: 4, y: 9 }, { x: 3, y: 9 }]; q = []; dir = nextDir = 'r'; stepT = -0.4; placeApple(); },
+  draw() {
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      const c = ((x >> 1) + (y >> 1)) % 2 ? C.base : '#5FD030';
+      g.fillStyle = c; g.fillRect(OX + x * CS, OY + y * CS, CS, CS);
+      g.fillStyle = K.shade(c, 0.12); g.beginPath(); g.arc(OX + x * CS + CS / 2, OY + y * CS + CS / 2, 9, 0, 7); g.fill();
+    }
+    K.block(OX + apple.x * CS + 4, OY + apple.y * CS + 4, CS - 8, CS - 8, C.red, false, 10);
+    g.fillStyle = C.green; g.fillRect(OX + apple.x * CS + CS / 2 - 3, OY + apple.y * CS - 2, 6, 10);
+    if (power) { K.block(OX + power.x * CS + 3, OY + power.y * CS + 3, CS - 6, CS - 6, '#8E5BFF', false, 14); K.icon('star', OX + power.x * CS + CS / 2, OY + power.y * CS + CS / 2, 30); }
+    if (ghost > 0) g.globalAlpha = ghost < 1 && Math.sin(K.t * 24) > 0 ? 1 : 0.55;
+    snake.forEach((s, i) => K.block(OX + s.x * CS + 2, OY + s.y * CS + 2, CS - 4, CS - 4, i === 0 ? C.yellow : (i % 2 ? C.orange : '#FFB347'), false, 8));
+    g.globalAlpha = 1;
+    const h = snake[0], d = DIRS[dir];
+    g.fillStyle = C.dark;
+    const cx = OX + h.x * CS + CS / 2 + d[0] * 8, cy = OY + h.y * CS + CS / 2 + d[1] * 8, px = -d[1], py = d[0];
+    g.fillRect(cx + px * 9 - 3, cy + py * 9 - 3, 7, 7); g.fillRect(cx - px * 9 - 3, cy - py * 9 - 3, 7, 7);
+    g.fillStyle = 'rgba(0,0,0,0.25)'; { const v = K.view(); g.fillRect(v.x, v.y, v.w, OY - v.y); g.fillRect(v.x, OY + ROWS * CS, v.w, H); }
+  },
+});
+</script>
+</body>
+</html>

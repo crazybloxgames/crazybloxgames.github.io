@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Obby Run</title>
+</head>
+<body>
+<script src="../kit.js"></script>
+<script type="module">
+import { K, THREE, createWorld, box, put, human, coin, label, mat, tree } from '../lib/kit3d.js';
+// Обби: ведёшь пальцем — направление, тап — прыжок. Камера сзади, 8 уровней, чекпойнты, у каждого уровня новая преграда.
+const w = createWorld({ sky: '#A9E4FF', near: 50, far: 120, hfov: 50, maxV: 68 });
+const T = { run: 7.6, jump: 11.2, grav: 30, coyote: 0.12, buffer: 0.15, lives: 5 };
+let level = 1, hero, p, parts = [], cps = [], cp = 0, coins = 0, got = 0, falls = 0, endZ = 0, phase = 'run', endT = 0, stickX = 0, buf = 0, lava, cam = { x: 0, y: 0, z: 0 }, taps = 0, anchor = null, aiJ = 0;
+const COL = ['#2ED573', '#2F9BFF', '#FF9F1C', '#8E5BFF', '#FF5AA5'];
+// плита: x,z — центр, y — верх; t: pad|fade|move|bounce|belt
+function pad(x, y, z, sx, sz, t = 'pad', o = {}) {
+  const col = { fade: '#FFE27A', bounce: '#FF5AA5', move: '#8E5BFF', cp: '#ffffff' }[t] || COL[(level + parts.length) % 5 > 3 ? level % 5 : (level - 1) % 5];
+  const m = put(w.root, box(sx, 0.7, sz, col, { studs: 1 }), x, y - 0.35, -z), q = { t, x, y, z, sx, sz, m, x0: x, ph: K.rand(0, 6), v: 0, ...o }; parts.push(q); return q;
+}
+function checkpoint(y, z) { const q = pad(0, y, z, 5, 4, 'cp'), f = new THREE.Group(); put(f, box(0.16, 3, 0.16, '#1D2440'), 0, 1.5, 0); const flag = put(f, box(1.3, 0.8, 0.1, '#FF3B3B'), 0.7, 2.6, 0); put(w.root, f, 1.9, y, -z); q.flag = flag; cps.push({ y, z, q }); }
+function bar(x, y, z, r, sp) { const g = new THREE.Group(); put(g, box(r * 2, 0.45, 0.45, '#FF3B3B'), 0, 0, 0); put(g, box(0.8, 1.2, 0.8, '#1D2440'), 0, -0.2, 0); put(w.root, g, x, y + 0.75, -z); parts.push({ t: 'bar', x, y, z, r, sp, a: 0, m: g }); }
+function lavaStrip(x, y, z, sx, sz) { const m = put(w.root, box(sx, 0.16, sz, '#FF5A1F', { glow: 0.7 }), x, y + 0.06, -z); parts.push({ t: 'lava', x, y, z, sx, sz, m }); }
+function gold(x, y, z) { const m = put(w.root, coin(1), x, y + 1, -z); parts.push({ t: 'coin', x, y: y + 1, z, m }); coins++; }
+// участки: возвращают z конца
+const S = {
+  jumps(z, y, k) { for (let i = 0; i < 4; i++) { const x = i % 2 ? 1.3 : -1.3; pad(x, y, z + 2.2 + i * 4.4, 3, 2.7); if (i % 2) gold(x, y, z + 2.2 + i * 4.4); } return z + 18.4; },
+  lava(z, y, k) { const n = k > 4 ? 4 : 3, L = n * 6 + 2; pad(0, y, z + 0.2 + L / 2, 5, L); for (let i = 0; i < n; i++) { lavaStrip(0, y, z + 4.4 + i * 6, 5, k > 4 ? 1.8 : 1.4); if (i) gold(i % 2 ? -1 : 1, y, z + 1.4 + i * 6); } return z + L; },
+  fade(z, y, k) { for (let i = 0; i < 6; i++) { const x = [0, 1.2, 0, -1.2, 0, 1.2][i]; pad(x, y, z + 1.5 + i * 3.1, 2.7, 2.6, 'fade'); if (i % 2) gold(x, y, z + 1.5 + i * 3.1); } return z + 18.4; },
+  bar(z, y, k) { pad(0, y, z + 5, 7, 9); bar(0, y, z + 5, 2.6, 1.5 + k * 0.08); gold(-2.6, y, z + 5); pad(0, y, z + 14.5, 7, 8); bar(0, y, z + 14.5, 2.6, -(1.7 + k * 0.08)); gold(2.6, y, z + 14.5); return z + 18.6; },
+  bounce(z, y, k) { pad(0, y, z + 2, 3.4, 3); pad(0, y, z + 6, 2.8, 2.6, 'bounce'); pad(0, y + 3.2, z + 12.4, 4, 5); gold(0, y + 3.2, z + 12.4); pad(0, y + 3.2, z + 17, 2.8, 2.4, 'bounce'); return { z: z + 21, y: y + 5 }; },
+  move(z, y, k) { for (let i = 0; i < 4; i++) { pad(0, y, z + 2.3 + i * 4, 3.2, 2.9, 'move', { amp: 1.9, om: 1.1 + k * 0.05, ph: i * 1.6 }); if (i === 2) gold(0, y, z + 2.3 + i * 4); } return z + 17; },
+  beam(z, y, k) { pad(-1.4, y, z + 3.9, 1.5, 6.8); pad(0, y, z + 9, 4.8, 3.4); pad(1.4, y, z + 14, 1.5, 6.6); gold(-1.4, y, z + 5); gold(1.4, y, z + 13); return z + 17.4; },
+  steps(z, y, k) { for (let i = 0; i < 5; i++) { const x = [0, 1.6, 0, -1.6, 0][i]; pad(x, y + (i + 1) * 1.1, z + 2 + i * 3.2, 2.9, 2.5); } gold(0, y + 5.5, z + 14.8); return { z: z + 16.6, y: y + 5.5 }; },
+};
+const PLAN = [['jumps', 'lava', 'steps', 'jumps'], ['jumps', 'fade', 'steps', 'lava'], ['lava', 'bar', 'beam', 'fade'], ['bounce', 'fade', 'jumps', 'bar'], ['move', 'steps', 'lava', 'bounce'], ['bar', 'beam', 'fade', 'bounce', 'move'], ['move', 'lava', 'bar', 'steps', 'fade'], ['fade', 'move', 'bounce', 'bar', 'beam', 'lava']];
+function build() {
+  w.clear(); parts = []; cps = []; coins = 0; let z = 2, y = 0; const plan = PLAN[(level - 1) % PLAN.length].slice(); if (level > PLAN.length) plan.push(K.pick(Object.keys(S)));
+  checkpoint(0, 0);
+  for (const s of plan) { const r = S[s](z + 0.4, y, level); if (typeof r === 'object') { z = r.z; y = r.y; } else z = r; checkpoint(y, z + 2.2); z += 4.2; }
+  endZ = z - 2; pad(0, y, z + 4, 6, 8); const q = cps[cps.length - 1]; q.q.flag.parent.visible = false; const fin = new THREE.Group(); for (const s of [-2.2, 2.2]) put(fin, box(0.4, 4.4, 0.4, '#FFD60A'), s, 2.2, 0); for (let i = 0; i < 10; i++) put(fin, box(0.48, 0.8, 0.3, i % 2 ? '#1D2440' : '#ffffff'), -2.15 + i * 0.48, 4.2, 0); put(w.root, fin, 0, y, -endZ);
+  lava = put(w.root, box(120, 1, 260, '#FF7A2E', { glow: 0.55, cast: false }), 0, -9, -60);
+  for (let i = 0; i < 16; i++) { const s = i % 2 ? 1 : -1, q2 = put(w.root, box(5, 14, 5, i % 3 ? '#C98BFF' : '#7CC8FF', { studs: 0.6 }), s * K.rand(12, 20), -9 + K.rand(0, 5), -i * (endZ + 20) / 15); if (i % 2) { const t = tree(); put(w.root, t, q2.position.x, q2.position.y + 7, q2.position.z); } }
+  hero = human(); w.root.add(hero);
+}
+function spawn(at) { const c = cps[at]; p = { x: 0, y: c.y, z: c.z, vx: 0, vy: 0, vz: 0, g: true, air: 0, hop: 0, on: null }; for (const q of parts) if (q.t === 'fade') { q.gone = 0; q.m.visible = true; q.m.position.y = q.y - 0.35; } buf = 0; }
+function die(why) {
+  if (phase !== 'run' || K.invul > 0) return; if (K.CAPTURE) (window.DIE = window.DIE || []).push([why, +p.z.toFixed(1), +p.x.toFixed(1), +p.y.toFixed(1), cp]); falls++; K.shake(12); K.sfx('bonk', { rate: why === 'lava' ? 0.7 : 1 }); w.burst(p.x, p.y + 1, -p.z, K.skin.shirt, 16, 6, 0.3);
+  if (falls >= T.lives) { phase = 'dead'; endT = 0; K.score = cp * 100 + got * 5; hero.visible = false; } else { phase = 'respawn'; endT = 0; hero.visible = false; }
+}
+const solid = (q) => (q.t === 'pad' || q.t === 'cp' || q.t === 'bounce' || q.t === 'move' || (q.t === 'fade' && !(q.gone > 0.75)));
+function ground(x, z, y) { let b = null; for (const q of parts) if (solid(q) && Math.abs(x - q.x) < q.sx / 2 + 0.28 && Math.abs(z - q.z) < q.sz / 2 + 0.28 && q.y <= y + 0.35 && (!b || q.y > b.y)) b = q; return b; }
+function doJump(k = 1) { p.vy = T.jump * k; p.g = false; p.air = 1; buf = 0; p.on = null; K.sfx('whoosh', { rate: k > 1 ? 1.4 : 1 }); w.burst(p.x, p.y, -p.z, '#ffffff', 5, 3, 0.16); }
+function control(dt, inp) {
+  // палец: горизонталь — рулить, бег вперёд, пока палец на экране или нажата стрелка
+  let mx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), mz = (inp.up ? 1 : 0) - (inp.dn ? 1 : 0);
+  if (inp.down) { if (!anchor) anchor = { x: inp.x, y: inp.y, t: 0, far: 0 }; const dx = inp.x - anchor.x, dy = inp.y - anchor.y, d = Math.hypot(dx, dy); anchor.t += dt; anchor.far = Math.max(anchor.far, d); if (d > 90) { anchor.x = inp.x - dx / d * 90; anchor.y = inp.y - dy / d * 90; } if (d > 12) { mx = K.clamp(dx / 60, -1, 1); mz = K.clamp(-dy / 60, -1, 1); } }
+  else { if (anchor && anchor.far < 16 && anchor.t < 0.3) buf = T.buffer; anchor = null; }
+  if (inp.jump) buf = T.buffer; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; } return [mx, mz];
+}
+const ai = { mx: 0, mz: 0 };
+Kit.run({
+  id: 'obby', gesture: 'drag', waitTap: true, noHud: true,
+  title: { ru: 'Обби', en: 'Obby Run' }, hint: { ru: 'Веди пальцем, кнопка — прыжок', en: 'Drag to run, button to jump' },
+  reset() { level = K.data.level || 1; got = falls = cp = 0; phase = 'run'; endT = 0; build(); spawn(0); cam = { x: 0, y: 0, z: 0 }; view(1); },
+  reskin() { if (hero) { const q = hero.position.clone(); w.root.remove(hero); hero = human(); hero.position.copy(q); w.root.add(hero); } },
+  revive() { phase = 'run'; falls = T.lives - 2; hero.visible = true; spawn(cp); },
+  cheat() { cp = cps.length - 1; p.x = 0; p.z = endZ - 1; p.y = cps[cp].y; p.g = true; },
+  ai(inp) {
+    if (phase !== 'run') return; const cur = ground(p.x, p.z, p.y); let nx = null;
+    for (const q of parts) if (solid(q) && q.z - q.sz / 2 > (cur ? cur.z + cur.sz / 2 - 0.4 : p.z - 0.5) && (!nx || q.z < nx.z)) nx = q;
+    if (p.g) ai.t = nx; const t = ai.t, tx = cur && cur.sx < 2 && cur.z + cur.sz / 2 - p.z > 0.3 ? cur.x : t && cur && p.z > cur.z - cur.sz / 2 + 0.2 ? t.x : t ? t.x : 0; const br = parts.find((q) => q.t === 'bar' && q.z - p.z < 7 && q.z - p.z > -2.6 && cur && Math.abs(q.z - cur.z) < 1), gx = br ? 3.2 : tx; inp.right = gx - p.x > 0.2; inp.left = gx - p.x < -0.2; inp.up = !(br && p.x < 2.9 && br.z - p.z < 3.6 && br.z - p.z > 0); inp.dn = false;
+    if (p.g && t && cur && cur.sx > 2 && t.sx < 2 && cur.z + cur.sz / 2 - p.z < 0.9 && Math.abs(t.x - p.x) > 0.6) inp.up = false;
+    const edge = cur ? cur.z + cur.sz / 2 - p.z : 0, hz = parts.find((q) => (q.t === 'lava' && q.z - q.sz / 2 - p.z < 1 && q.z - p.z > 0) || (q.t === 'bar' && Math.abs(q.z - p.z) < 3.2 && near(q) < 1.3));
+    if (p.g && cur && cur.t !== 'bounce' && (hz || (edge < 0.45 && t && (t.z - t.sz / 2 - cur.z - cur.sz / 2 > 0.7 || t.y > cur.y + 0.4)))) { if (t && Math.abs(t.x - p.x) > 2.6 && edge < 0.45 && !hz) { inp.up = false; } else inp.jump = true; }
+    if (!p.g && t && p.z > t.z + 0.2 && p.vy < 4) inp.up = false;
+  },
+  idle(dt) { world(dt); if (hero) hero.anim(K.lastWin && phase === 'win' ? 'win' : 'idle', K.t * (phase === 'win' ? 8 : 3)); view(dt); },
+  update(dt, inp) {
+    world(dt); endT += dt;
+    if (K.pressed === 'jump') buf = T.buffer;
+    if (phase === 'respawn') { if (endT > 0.75) { phase = 'run'; hero.visible = true; spawn(cp); K.sfx('star'); } view(dt); inp.jump = false; return; }
+    if (phase === 'dead') { if (endT > 0.5) K.over(); view(dt); return; }
+    if (phase === 'win') { hero.rotation.y = 0; hero.anim('win', K.t * 8); view(dt); if (endT > 1) K.over({ win: true, next: true, title: { ru: `Уровень ${level} пройден!`, en: `Level ${level} clear!` } }); return; }
+    const [mx, mz] = control(dt, inp); inp.jump = false; buf = Math.max(0, buf - dt);
+    const acc = p.g ? 14 : 9; p.vx += (mx * T.run - p.vx) * Math.min(1, dt * acc); p.vz += (mz * T.run - p.vz) * Math.min(1, dt * acc);
+    if (p.g && p.on && p.on.t === 'move') p.x += p.on.dx || 0;
+    p.x += p.vx * dt; p.z += p.vz * dt; const y0 = p.y; const fl = ground(p.x, p.z, Math.max(y0, p.y));
+    if (p.g) { if (!fl || fl.y < p.y - 0.4) { p.g = false; p.air = 0; p.vy = 0; } else { p.y = fl.y; p.on = fl; p.air = 0; } }
+    if (!p.g) { p.hop += dt; if (p.air === 0 && p.hop > 0 && buf > 0 && (p.co = (p.co || 0) + dt) < T.coyote) doJump(); else if (p.air === 0) p.co = (p.co || 0) + dt; p.vy -= T.grav * dt; p.y += p.vy * dt; const f2 = ground(p.x, p.z, y0); if (p.vy <= 0 && f2 && y0 >= f2.y - 0.35 && p.y <= f2.y) { p.y = f2.y; p.vy = 0; p.g = true; p.on = f2; p.air = 0; p.co = 0; p.hop = 0; K.sfx('tap', { vol: 0.4 }); w.burst(p.x, p.y, -p.z, '#ffffff', 4, 2, 0.14); } }
+    if (p.g) { p.co = 0; if (p.on && p.on.t === 'bounce') { doJump(1.62); K.sfx('pop'); p.on = null; } else if (buf > 0) doJump(); }
+    for (const q of parts) {
+      if (q.t === 'fade' && p.g && p.on === q && !q.gone) q.gone = 0.001;
+      if (q.t === 'coin' && !q.got && Math.hypot(q.x - p.x, q.z - p.z) < 1.1 && Math.abs(q.y - p.y - 1) < 1.6) { q.got = true; w.root.remove(q.m); got++; K.sfx('coin'); w.burst(q.x, q.y, -q.z, '#FFD60A', 7, 4, 0.18); }
+      if (q.t === 'lava' && Math.abs(p.x - q.x) < q.sx / 2 && Math.abs(p.z - q.z) < q.sz / 2 - 0.05 && p.y < q.y + 0.18) return die('lava');
+      if (q.t === 'bar' && p.y < q.y + 0.85 && p.y > q.y - 1 && near(q) < 0.48) return die('bar');
+    }
+    if (p.y < cps[cp].y - 7 || p.y < -8.4) return die('lava');
+    for (let i = cp + 1; i < cps.length - 1; i++) if (p.g && p.on === cps[i].q) { cp = i; cps[i].q.flag.material = mat('#2ED573'); K.sfx('success'); const s = w.project(p.x, p.y + 3, -p.z); K.floatText(K.L('Сохранено!', 'Checkpoint!'), s.x, s.y, K.C.green, 34); w.burst(p.x, p.y + 1, -p.z, '#2ED573', 14, 5); }
+    K.score = cp * 100 + got * 5;
+    if (p.z > endZ && p.y > cps[cps.length - 1].y - 0.4) { phase = 'win'; endT = 0; K.score = 100 * cps.length + got * 5 + (T.lives - falls) * 20; K.save({ level: level + 1 }); K.confetti(); }
+    const sp = Math.hypot(p.vx, p.vz); if (sp > 0.6) hero.rotation.y = Math.atan2(p.vx, -p.vz); hero.anim(!p.g ? 'jump' : sp > 0.8 ? 'run' : 'idle', p.g && sp > 0.8 ? K.t * 13 : K.t * 3); view(dt);
+  },
+  draw() {
+    K.text(K.L('Уровень ', 'Level ') + level, 270, 78, 38); K.bar(p.z / endZ, 108); for (let i = 0; i < T.lives - falls; i++) K.icon('heart', 270 + (i - (T.lives - falls - 1) / 2) * 36, 160, 32);
+    if (K.state === 'play' && phase === 'run') { const v = K.view(), x = Math.min(W - 160, v.x + v.w - 160); K.btn(Math.max(380, Math.min(v.x + v.w - 170, 760)), 770, 140, 130, '#2ED573', K.L('Прыг', 'Jump'), { id: 'jump', size: 30 }); if (anchor && anchor.far > 12) { const g = K.g; g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.arc(anchor.x, anchor.y, 70, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.arc(K.inp.x, K.inp.y, 28, 0, 7); g.fill(); } }
+  },
+});
+const W = 540; if (K.CAPTURE) window.DBG = () => [p.x.toFixed(2), +p.z.toFixed(2), p.y.toFixed(2), p.vy.toFixed(1), p.g, p.on && p.on.t, p.on && (p.on.gone || 0).toFixed(2), ai.t && ai.t.t + ai.t.z.toFixed(1), K.inp.up];
+// расстояние героя до вращающейся балки в плоскости пола
+function near(q) { const dx = p.x - q.x, dz = -(p.z - q.z), c = Math.cos(q.a), s = Math.sin(q.a), u = dx * c - dz * s, v = dx * s + dz * c; return Math.abs(u) > q.r + 0.3 ? 9 : Math.abs(v); }
+function world(dt) {
+  for (const q of parts) {
+    if (q.t === 'move') { const x = q.x0 + Math.sin(K.t * q.om + q.ph) * q.amp; q.dx = x - q.x; q.x = x; q.m.position.x = x; }
+    if (q.t === 'bar') { q.a += q.sp * dt; q.m.rotation.y = q.a; }
+    if (q.t === 'coin' && !q.got) q.m.rotation.y += dt * 3;
+    if (q.t === 'fade' && q.gone) { q.gone += dt; q.m.position.y = q.y - 0.35 - (q.gone > 0.75 ? (q.gone - 0.75) * 14 : Math.abs(Math.sin(q.gone * 40)) * 0.06); if (q.gone > 1.6) q.m.visible = false; if (q.gone > 3.2) { q.gone = 0; q.m.visible = true; } }
+  }
+}
+function view(dt) { const k = Math.min(1, dt * 7); cam.x += (p.x * 0.55 - cam.x) * k; cam.y += (Math.max(p.y, cps[cp].y - 2) - cam.y) * Math.min(1, dt * 5); cam.z += (p.z - cam.z) * k; hero.position.set(p.x, p.y, -p.z); if (phase === 'run' && !(p.vx || p.vz)) hero.rotation.y = Math.PI; w.cam.position.set(cam.x, cam.y + 7.2, -cam.z + 9.5); w.cam.lookAt(cam.x, cam.y + 0.8, -cam.z - 5); w.follow(p.x, -p.z); }
+</script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ball Blast</title>
+</head>
+<body>
+<script src="../kit.js"></script>
+<script type="module">
+const K = window.Kit, { C } = K, g = K.g, W = 540, H = 960;
+// Шары против блоков: тянешь — целишься, отпускаешь — летит очередь. 15 уровней, каждые 3 — новое. Не дай блокам дойти до низа.
+const CS = 60, COLS = 9, X0 = 0, Y0 = 200, ROWS = 10, FLOOR = Y0 + ROWS * CS + 20, R = 10, SP = 980;
+let level, cells, balls, n, extra, phase, aim, sx, nx, queue, qT, flyT, wave, waves, lasers, boom, fast, total, killed, dirA, combo;
+const cell = (x, y) => cells.find((c) => c.x === x && c.y === y);
+function row(y) {
+  const base = 1 + level * 0.9 + wave * (0.9 + level * 0.12), empties = K.irand(2, 4), xs = [...Array(COLS).keys()].sort(() => Math.random() - 0.5);
+  cells.push({ x: xs[0], y, t: 'plus' });
+  xs.slice(empties, COLS).forEach((x, i) => {
+    if (x === xs[0]) return; const r = Math.random(); let t = 'block';
+    if (level >= 4 && r < 0.07) t = 'bomb'; else if (level >= 7 && r < 0.13) t = 'laser'; else if (level >= 10 && r < 0.26) t = 'hard';
+    const hp = Math.max(1, Math.round(base * K.rand(0.6, 1.35) * (t === 'hard' ? 2 : 1))); cells.push({ x, y, t, hp, m: hp, s: 0 });
+  });
+}
+function setup() { cells = []; wave = 0; waves = 5 + Math.min(7, Math.floor(level / 2)); for (let y = 0; y < 3; y++) { row(2 - y); wave++; } n = 6 + Math.round(level * 2.5); }
+function hurt(c, d) {
+  if (c.dead || !c.hp) return; c.hp -= d; c.s = 1; if (c.hp > 0) return;
+  c.dead = true; killed++; combo++; K.score += c.m; const px = c.x * CS + 30, py = Y0 + c.y * CS + 30; K.burst(px, py, col(c), 12, 300); K.sfx('pop', { rate: Math.min(1.8, 0.8 + combo * 0.04) });
+  if (c.t === 'bomb') { K.shake(8); K.sfx('bonk'); boom.push({ x: px, y: py, t: 0.35 }); for (const q of cells) if (Math.abs(q.x - c.x) <= 1 && Math.abs(q.y - c.y) <= 1) hurt(q, 10 + level * 2); }
+}
+const col = (c) => (c.t === 'bomb' ? '#3A3D5C' : c.t === 'hard' ? '#7F8799' : ['#2ED573', '#2F9BFF', '#8E5BFF', '#FF9F1C', '#FF3B3B'][Math.min(4, Math.floor(c.hp / (4 + level * 1.2) * 2))]);
+function shoot(a) { dirA = a; queue = n; qT = 0; phase = 'fly'; flyT = 0; nx = null; extra = 0; combo = 0; fast = false; }
+function next() {
+  cells = cells.filter((c) => !c.dead); n += extra; sx = nx ?? sx; phase = 'aim'; aim = null; balls = [];
+  const left = cells.some((c) => c.hp > 0); if (!left && wave >= waves) return win();
+  for (const c of cells) c.y++; cells = cells.filter((c) => c.hp > 0 || c.y < ROWS); if (wave < waves) { row(0); wave++; } K.sfx('whoosh', { vol: 0.4 });
+  if (cells.some((c) => c.hp > 0 && c.y >= ROWS)) K.over();
+}
+function win() { phase = 'win'; K.score += 20 + level * 5; K.save({ level: level + 1 }); K.confetti(); K.over({ win: true, next: true, title: { ru: `Уровень ${level} пройден!`, en: `Level ${level} clear!` } }); }
+// один шаг полёта: по осям, чтобы не проскакивать углы
+function hitAt(x, y) { const cx = Math.floor(x / CS), cy = Math.floor((y - Y0) / CS); return cells.find((c) => !c.dead && c.x === cx && c.y === cy); }
+function ballStep(b, dt) {
+  const st = Math.ceil(SP * dt / 9); for (let i = 0; i < st && !b.end; i++) {
+    const d = SP * dt / st; b.x += b.vx * d; if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx); } if (b.x > W - R) { b.x = W - R; b.vx = -Math.abs(b.vx); }
+    let c = hitAt(b.x + Math.sign(b.vx) * R, b.y); if (c) { if (c.hp) { b.vx *= -1; b.x += b.vx * d * 2; } touch(c, b); }
+    b.y += b.vy * d; if (b.y < Y0 - 40) { b.y = Y0 - 40; b.vy = Math.abs(b.vy); }
+    c = hitAt(b.x, b.y + Math.sign(b.vy) * R); if (c) { if (c.hp) { b.vy *= -1; b.y += b.vy * d * 2; } touch(c, b); }
+    if (Math.abs(b.vy) < 0.09) b.vy = (b.vy < 0 ? -1 : 1) * 0.12;
+    if (b.y > FLOOR) { b.end = true; if (nx === null) nx = K.clamp(b.x, 24, W - 24); }
+  }
+}
+function touch(c, b) {
+  if (c.hp) { hurt(c, 1); if (K.t - (touch.t || 0) > 0.05) { touch.t = K.t; K.sfx('tap', { rate: 1.1 + Math.random() * 0.4, vol: 0.4 }); } return; }
+  if (c.dead) return; if (c.t === 'plus') { c.dead = true; extra++; K.sfx('coin'); K.floatText('+1', c.x * CS + 30, Y0 + c.y * CS, C.green); }
+  if (c.t === 'laser' && !(c.cd > K.t)) { c.cd = K.t + 0.25; lasers.push({ y: Y0 + c.y * CS + 30, t: 0.2 }); K.sfx('star', { vol: 0.4 }); for (const q of cells) if (q.y === c.y) hurt(q, 1); }
+}
+function trace(a) { const p = [[sx, FLOOR - 6]]; let x = sx, y = FLOOR - 6, vx = Math.cos(a), vy = Math.sin(a), b = 0; for (let i = 0; i < 260 && b < 2; i++) { x += vx * 6; if (x < R || x > W - R) { vx *= -1; b++; p.push([x, y]); } y += vy * 6; const c = hitAt(x, y); if (y < Y0 - 40 || (c && c.hp)) break; } p.push([x, y]); return p; }
+K.run({
+  id: 'brickshot', gesture: 'drag', waitTap: true, noHud: true, bg: ['#1E2350', '#4A3B8F'],
+  title: { ru: 'Залп по блокам', en: 'Ball Blast' }, hint: { ru: 'Тяни, целься и отпускай', en: 'Drag, aim, release' },
+  reset() { level = K.data.level || 1; balls = []; lasers = []; boom = []; queue = 0; killed = 0; sx = W / 2; nx = null; phase = 'aim'; aim = null; extra = 0; setup(); },
+  revive() { cells = cells.filter((c) => c.y < ROWS - 4); phase = 'aim'; balls = []; queue = 0; if (!cells.some((c) => c.hp > 0)) { row(0); } },
+  cheat() { cells = []; wave = waves; phase = 'fly'; queue = 0; balls = []; },
+  ai(inp, dt) { if (phase !== 'aim') return; let b = -1.57, bv = -1; for (let i = 0; i < 24; i++) { const a = -0.25 - i / 23 * 2.64, p = trace(a), e = p[p.length - 1], c = hitAt(e[0], e[1]); const v = (c ? 3 + c.y : 0) + (p.length > 2 ? 2 : 0) + Math.random() * 3; if (v > bv) { bv = v; b = a; } } shoot(b); },
+  update(dt, inp) {
+    for (const c of cells) if (c.s) c.s = Math.max(0, c.s - dt * 7); for (const l of lasers) l.t -= dt; lasers = lasers.filter((l) => l.t > 0); for (const l of boom) l.t -= dt; boom = boom.filter((l) => l.t > 0);
+    if (phase === 'aim') {
+      if (inp.left || inp.right) aim = K.clamp((aim ?? -Math.PI / 2) + (inp.right ? 1 : -1) * dt * 1.2, -Math.PI + 0.16, -0.16);
+      if (inp.down) { const dx = inp.x - sx, dy = inp.y - (FLOOR - 6); aim = dy < -20 ? K.clamp(Math.atan2(dy, dx), -Math.PI + 0.16, -0.16) : dy > 20 ? K.clamp(Math.atan2(-dy, -dx), -Math.PI + 0.16, -0.16) : null; }
+      else if ((inp.released && aim !== null) || (inp.jump && aim !== null)) shoot(aim);
+      else if (inp.jump) shoot(-Math.PI / 2 + 0.2);
+    } else if (phase === 'fly') {
+      flyT += dt; if (K.pressed === 'fast') fast = true; const k = fast || flyT > 6 ? 2 : 1;
+      for (let s = 0; s < k; s++) { qT -= dt; while (queue > 0 && qT <= 0) { balls.push({ x: sx, y: FLOOR - 8, vx: Math.cos(dirA), vy: Math.sin(dirA) }); queue--; qT += 0.06; } for (const b of balls) if (!b.end) ballStep(b, dt); }
+      if (flyT > 30) for (const b of balls) b.end = true;
+      if (!queue && balls.every((b) => b.end)) next();
+    }
+  },
+  draw() {
+    const v = K.view(); g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(0, v.y, W, FLOOR + 10 - v.y); g.strokeStyle = 'rgba(255,90,90,.6)'; g.lineWidth = 3; g.setLineDash([12, 10]); g.beginPath(); g.moveTo(0, FLOOR - 24); g.lineTo(W, FLOOR - 24); g.stroke(); g.setLineDash([]);
+    for (const c of cells) if (!c.dead) {
+      const x = c.x * CS, y = Y0 + c.y * CS, s = c.s ? 3 * c.s : 0;
+      if (c.t === 'plus') { g.strokeStyle = C.green; g.lineWidth = 4; g.beginPath(); g.arc(x + 30, y + 30, 17 + Math.sin(K.t * 5) * 2, 0, 7); g.stroke(); K.text('+', x + 30, y + 31, 28, C.green); continue; }
+      K.block(x + 2 + s, y + 2 + s, CS - 4 - 2 * s, CS - 4 - 2 * s, c.s > 0.6 ? '#ffffff' : c.t === 'laser' ? '#0FB5C9' : col(c), false, 9);
+      if (c.t === 'laser') { g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(x + 8, y + 12, CS - 16, 4); g.fillRect(x + 8, y + 42, CS - 16, 4); }
+      if (c.t === 'bomb') { g.fillStyle = C.red; g.beginPath(); g.arc(x + 46, y + 14, 7, 0, 7); g.fill(); }
+      K.text(c.hp, x + 30, y + 29, c.hp > 99 ? 21 : 26);
+    }
+    for (const l of lasers) { g.fillStyle = `rgba(120,240,255,${l.t * 4})`; g.fillRect(0, l.y - 5, W, 10); } for (const b of boom) { g.fillStyle = `rgba(255,190,80,${b.t * 2})`; g.beginPath(); g.arc(b.x, b.y, 110 - b.t * 160, 0, 7); g.fill(); }
+    if (phase === 'aim' && aim !== null) { const p = trace(aim); g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 5; g.setLineDash([4, 14]); g.lineCap = 'round'; g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.stroke(); g.setLineDash([]); g.lineCap = 'butt'; }
+    g.fillStyle = '#fff'; for (const b of balls) if (!b.end) { g.beginPath(); g.arc(b.x, b.y, R, 0, 7); g.fill(); }
+    g.fillStyle = '#5FD030'; g.fillRect(v.x, FLOOR + 6, v.w, 400); g.fillStyle = C.base; g.fillRect(v.x, FLOOR + 6, v.w, 14);
+    const s = phase === 'fly' && nx !== null ? nx : sx; K.block(s - 24, FLOOR - 26, 48, 34, C.blue, false, 10); g.fillStyle = '#fff'; g.beginPath(); g.arc(s, FLOOR - 28, 12, 0, 7); g.fill(); if (phase === 'aim') K.text('×' + n, s, FLOOR + 48, 30);
+    K.text(K.L('Уровень ', 'Level ') + level, 270, 76, 36); K.text(K.L('Ряды: ', 'Rows: ') + wave + '/' + waves, 270, 118, 24, '#C9D2FF');
+    if (phase === 'fly' && !fast && flyT > 2.5) K.btn(400, FLOOR + 40, 120, 64, C.blue, '×2', { id: 'fast', size: 30 });
+  },
+});
+</script>
+</body>
+</html>

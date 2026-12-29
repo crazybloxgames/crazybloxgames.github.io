@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Downhill</title>
+</head>
+<body>
+<script src="../kit.js"></script>
+<script type="module">
+// Спуск на санках: трасса петляет, ворота-флажки дают комбо, трамплины — полёт и монеты. Бесконечный, скорость растёт.
+import { THREE, K, createWorld, box, put, human, inst, unit, coinGeo, coinMat, mat } from '../lib/kit3d.js';
+const { W, H, C, L } = K;
+const w = createWorld({ sky: '#bfe6ff', near: 45, far: 105, hfov: 50, ground: '#c9dcff', hemi: 2.3, sun: 1.9 }), { cam, root } = w;
+const hy = (z) => z * 0.24 + Math.sin(z * 0.035) * 1.6, cxAt = (z) => (z > -20 ? 0 : Math.sin(z * 0.021) * 7 + Math.sin(z * 0.047 + 1) * 3.5) * Math.min(1, Math.max(0, (-z - 20) / 60)), half = (z) => Math.max(4.6, 7 + z * 0.0022);
+const SEG = 24, chunks = [], things = inst(root, unit, 520), coins = inst(root, coinGeo, 60, { mat: coinMat() });
+function chunk() { const g = new THREE.PlaneGeometry(1, 1, 14, 12); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3)); m.receiveShadow = true; m.frustumCulled = false; root.add(m); return { m, i: null }; }
+for (let i = 0; i < 7; i++) chunks.push(chunk());
+const CO = new THREE.Color(), XS = [-46, -26, -15, -10, -8, -7, -4, 0, 4, 7, 8, 10, 15, 26, 46];
+function fillChunk(c, i) {
+  c.i = i; const p = c.m.geometry.attributes.position, col = c.m.geometry.attributes.color;
+  for (let r = 0; r <= 12; r++) for (let k = 0; k <= 14; k++) {
+    const z = -i * SEG - SEG + r * SEG / 12 , hw = half(z), u = XS[k], x = cxAt(z) + (Math.abs(u) <= 7 ? u / 7 * hw : Math.sign(u) * (hw + Math.abs(u) - 7)), off = Math.max(0, Math.abs(u) - 7), q = r * 15 + k;
+    p.setXYZ(q, x, hy(z) + (off > 0 ? Math.min(3.4, off * 0.32) + Math.sin(z * 0.7 + k * 2) * 0.25 : 0), z);
+    CO.set(off > 0 ? '#ffffff' : (Math.round((z + 1000) / 4) % 2 ? '#dff0ff' : '#cfe6ff')); col.setXYZ(q, CO.r, CO.g, CO.b);
+  }
+  p.needsUpdate = col.needsUpdate = true; c.m.geometry.computeVertexNormals();
+}
+let hero, sled, p, items, cs, nextZ, speed, combo, got, air, vy, tilt, dist, aiX, trick;
+function spawn() {
+  const z = nextZ, c = cxAt(z), hw = half(z), k = -z < 70 ? 0.1 : Math.random(), far = -z;
+  if (k < 0.34) { const x = c + K.rand(-hw + 2.6, hw - 2.6); items.push({ k: 'flags', x, z, w: 2 }); if (far > 200 && Math.random() < 0.6) items.push({ k: 'rock', x: x + (x > c ? -4 : 4), z: z - 3 }); }
+  else if (k < 0.5) { const x = c + K.rand(-hw + 2, hw - 2); items.push({ k: 'ramp', x, z }); for (let i = 0; i < 6; i++) cs.push({ x: x + (cxAt(z - 8 - i * 2.4) - c), z: z - 6 - i * 2.4, up: 2.4 + Math.sin((i + 0.5) / 6 * Math.PI) * 2 }); }
+  else if (k < 0.82) { const m = far > 350 ? 3 : 2, s = K.rand(-1, 1); for (let i = 0; i < m; i++) items.push({ k: K.pick(['rock', 'tree', 'snowman']), x: c + ((i + 0.5) / m * 2 - 1) * hw * 0.9 + s, z: z - (i % 2) * 5 }); }
+  else { const x = c + K.rand(-hw + 1.5, hw - 1.5); for (let i = 0; i < 5; i++) cs.push({ x: x + cxAt(z - i * 2) - c, z: z - i * 2, up: 0.8 }); }
+  nextZ -= Math.max(11, speed * 0.72);
+}
+let stum = -99; // первый удар прощается, второй за 8 секунд — конец
+function crash() { if (K.invul > 0) return; if (!(K.runT - stum < 8 && K.runT >= stum)) { stum = K.runT; K.invul = 1.5; speed *= 0.6; K.sfx('bonk'); K.shake(12); w.burst(p.x, p.y + 1, p.z, '#ffffff', 18, 7, 0.3); K.floatText(K.L('Держись!', 'Hold on!'), 270, 330, '#ffffff', 40); return; } K.sfx('bonk'); w.burst(p.x, p.y + 1, p.z, '#ffffff', 26, 8, 0.35); w.burst(p.x, p.y + 1, p.z, K.skin.shirt, 10, 6); K.freeze(0.08); K.over(); }
+function mkHero() { if (hero) root.remove(hero); hero = new THREE.Group(); const man = human(); man.name = 'man'; put(hero, man, 0, 0.35, 0); sled = put(hero, box(1.1, 0.18, 2, '#B5654A'), 0, 0.28, 0); for (const s of [-1, 1]) { put(hero, box(0.14, 0.14, 2.5, '#FF3B3B'), s * 0.5, 0.08, 0.1); put(hero, box(0.14, 0.4, 0.14, '#FF3B3B'), s * 0.5, 0.25, 1.3); } hero.man = man; root.add(hero); }
+K.run({
+  id: 'slope', title: { ru: 'С горки!', en: 'Downhill' }, hint: { ru: 'Веди пальцем: рули между флажками', en: 'Drag to steer through the flags' }, gesture: 'drag',
+  reset() { stum = -99; p = { x: 0, y: hy(0), z: 0, vx: 0 }; items = []; cs = []; nextZ = -34; speed = 13; combo = 0; got = 0; air = false; vy = 0; tilt = 0; dist = 0; aiX = 0; trick = 0; for (const c of chunks) c.i = null; mkHero(); while (nextZ > -110) spawn(); K.pts = 0; },
+  reskin() { mkHero(); },
+  revive() { items = items.filter((o) => o.z < p.z - 30); p.x = cxAt(p.z); p.vx = 0; speed = Math.max(13, speed - 5); },
+  update(dt, inp) {
+    dist = -p.z; const top = Math.min(33, 15 + dist * 0.0085); speed += (top - speed) * dt * 0.7; p.z -= speed * dt;
+    let st = 0; if (inp.down) st = K.clamp(inp.dx / 540 * 16 / dt / 11, -1.6, 1.6); else st = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); if (K.AUTO) st = K.clamp((aiX - p.x) * 0.7, -1, 1);
+    if (inp.down) { p.x += inp.dx / 540 * 14; p.vx += (st * 6 - p.vx) * Math.min(1, dt * 8); } else { p.vx += (st * 12 - p.vx) * Math.min(1, dt * (st ? 7 : 4)); p.x += p.vx * dt; }
+    p.x += (cxAt(p.z) - cxAt(p.z + speed * dt)) * 0.55; // трасса чуть помогает держать поворот
+    tilt += (K.clamp(p.vx / 12, -1, 1) - tilt) * Math.min(1, dt * 9);
+    const gy = hy(p.z), c = cxAt(p.z), hw = half(p.z);
+    if (air) { vy -= 20 * dt; p.y += vy * dt; trick += dt * 7; if (p.y <= gy) { p.y = gy; air = false; K.shake(7); K.sfx('tap'); w.burst(p.x, gy, p.z, '#ffffff', 14, 5); if (trick > 5) { K.pts += 10; const q = w.project(p.x, gy + 3, p.z); K.floatText(L('Полёт +10', 'Air +10'), q.x, q.y, C.green); } } } else p.y = gy;
+    if (Math.abs(p.x - c) > hw + 0.6) { if (Math.abs(p.x - c) > hw + 2.2 && !air) { crash(); if (K.state !== 'play') return; p.x = c; } speed *= 1 - 0.9 * dt; if (Math.random() < 0.5) w.burst(p.x, p.y + 0.2, p.z, '#ffffff', 2, 3, 0.25); }
+    for (const o of items) {
+      if (o.done || p.z > o.z + 0.5) continue; const dx = Math.abs(p.x - o.x), past = p.z < o.z - 0.9;
+      if (o.k === 'flags' && p.z < o.z) { o.done = 1; if (dx < o.w + 0.4) { combo++; K.pts += 5 * Math.min(6, combo); K.sfx('star', { rate: 1 + Math.min(10, combo) * 0.05 }); const q = w.project(p.x, p.y + 3, p.z); K.floatText('+' + 5 * Math.min(6, combo), q.x, q.y); w.burst(o.x - 2, p.y + 1, o.z, '#2ED573', 6); w.burst(o.x + 2, p.y + 1, o.z, '#2ED573', 6); } else combo = 0; }
+      else if (o.k === 'ramp') { if (dx < 1.6 && !past && !air) { o.done = 1; air = true; vy = 7.5 + speed * 0.12 - speed * 0.24; vy = Math.max(5.5, vy); p.y += 1; trick = 0; K.sfx('whoosh', { rate: 0.8 }); } else if (past) o.done = 1; }
+      else if (o.k !== 'flags' && !past && dx < (o.k === 'tree' ? 0.95 : 1.25) && p.y < hy(o.z) + (o.k === 'tree' ? 3 : 1.4)) { o.done = 1; crash(); if (K.state !== 'play') return; }
+    }
+    for (const c2 of cs) if (Math.abs(c2.z - p.z) < 1.2 && Math.abs(c2.x - p.x) < 1.4 && Math.abs(hy(c2.z) + c2.up - p.y - 0.9) < 2) { c2.z = 1e6; got++; K.pts += 3; K.sfx('coin'); }
+    items = items.filter((o) => o.z < p.z + 14); cs = cs.filter((c2) => c2.z < p.z + 8); while (nextZ > p.z - 110) spawn();
+    K.score = Math.floor(dist / 5) + K.pts;
+    if (!air && Math.random() < Math.abs(tilt) * 0.9) w.burst(p.x - tilt * 0.5, p.y + 0.1, p.z + 1, '#ffffff', 1, 2.5, 0.25);
+  },
+  ai() { let t = cxAt(p.z - 9); const n = items.find((o) => !o.done && o.z < p.z && o.z > p.z - 26 && (o.k === 'flags' || o.k === 'ramp')); if (n) t = n.x; for (const o of items) if (!o.done && o.k !== 'flags' && o.k !== 'ramp' && o.z < p.z && o.z > p.z - 17 && Math.abs(o.x - t) < 2.2) t = o.x + (cxAt(o.z) > o.x ? 2.6 : -2.6); const h2 = half(p.z) - 0.8, c = cxAt(p.z - 5); aiX = K.clamp(t, c - h2, c + h2); },
+  draw() {
+    const t = K.t, i0 = Math.floor(-p.z / SEG) - 1; for (let i = i0; i < i0 + 7; i++) { const c = chunks[((i % 7) + 7) % 7]; if (c.i !== i) fillChunk(c, i); }
+    hero.position.set(p.x, p.y, p.z); hero.rotation.set(0, Math.PI - tilt * 0.6, tilt * 0.28); hero.rotation.order = 'YXZ'; hero.rotation.x = air ? 0.25 : -0.23; hero.visible = !(K.invul > 0 && Math.sin(t * 40) > 0.3);
+    hero.man.anim(K.state === 'over' ? 'fall' : air ? 'jump' : 'ski', t * 6); if (air) hero.rotation.y += Math.min(1, trick / 6.28) * Math.PI * 2;
+    cam.position.set(p.x * 0.72 + cxAt(p.z) * 0.28, p.y + 6.9, p.z + 8.6); cam.lookAt(p.x * 0.5 + cxAt(p.z - 14) * 0.5, hy(p.z - 12) + 0.6, p.z - 12); w.follow(p.x, p.z); w.sun.position.y += p.y; w.sun.target.position.y = p.y; w.sun.updateMatrixWorld();
+    things.begin(); coins.begin();
+    const tree = (x, y, z, s) => { things.add(x, y + 0.5 * s, z, 0.4 * s, 1.2 * s, 0.4 * s, 0, '#8E5A3C'); things.add(x, y + 1.5 * s, z, 2 * s, 0.9 * s, 2 * s, 0, '#2E9A5A'); things.add(x, y + 2.3 * s, z, 1.4 * s, 0.8 * s, 1.4 * s, 0, '#37B56B'); things.add(x, y + 3 * s, z, 0.8 * s, 0.7 * s, 0.8 * s, 0, '#ffffff'); };
+    const z0 = Math.ceil((p.z + 9) / 5) * 5; for (let i = 0; i < 23; i++) { const z = z0 - i * 5, r = Math.abs(Math.sin(z * 12.9)); for (const s of [-1, 1]) { const d = half(z) + 3 + ((r * 7 + s) % 4), x = cxAt(z) + s * d; tree(x, hy(z) + Math.min(3.4, (d - half(z)) * 0.32) - 0.2, z + s, 1 + r * 0.5); } }
+    for (const o of items) {
+      if (o.z > p.z + 2.2) continue; const y = hy(o.z), z = o.z, x = o.x;
+      if (o.k === 'flags') for (const s of [-1, 1]) { const fx = x + s * o.w, c = o.done ? '#2ED573' : '#FF3B3B'; things.add(fx, y + 1.1, z, 0.12, 2.2, 0.12, 0, '#1D2440'); things.add(fx + 0.45, y + 1.85, z, 0.9, 0.6, 0.08, Math.sin(t * 6 + x) * 0.2, c); }
+      if (o.k === 'rock') { things.add(x, y + 0.5, z, 1.9, 1.3, 1.5, 0.3, '#7d88ad'); things.add(x + 0.3, y + 1.2, z, 1.1, 0.4, 1, 0.3, '#ffffff'); }
+      if (o.k === 'tree') tree(x, y, z, 1);
+      if (o.k === 'snowman') { things.add(x, y + 0.6, z, 1.4, 1.2, 1.4, 0.2, '#ffffff'); things.add(x, y + 1.6, z, 1, 0.9, 1, 0.2, '#ffffff'); things.add(x + 0.1, y + 1.6, z + 0.6, 0.16, 0.16, 0.5, 0.2, '#FF9F1C'); things.add(x - 0.2, y + 1.8, z + 0.5, 0.12, 0.14, 0.1, 0.2, '#1D2440'); things.add(x + 0.32, y + 1.8, z + 0.42, 0.12, 0.14, 0.1, 0.2, '#1D2440'); things.add(x, y + 2.2, z, 0.7, 0.4, 0.7, 0.2, '#1D2440'); }
+      if (o.k === 'ramp') { things.add(x, y + 0.62, z, 3, 0.25, 3.6, 0, '#2F9BFF', 0.42); for (const s of [-0.7, 0, 0.7]) things.add(x + s, y + 0.77, z, 0.3, 0.05, 2.4, 0, '#ffffff', 0.42); }
+    }
+    for (const c of cs) coins.add(c.x, hy(c.z) + c.up, c.z, 1.1, 1.1, 1.1, t * 3 + c.z);
+    things.end(); coins.end();
+    if (K.state === 'play' && combo > 1) K.text(L('Комбо ×', 'Combo ×') + Math.min(6, combo), W / 2, 136, 28, C.green);
+  },
+});
+</script>
+</body>
+</html>

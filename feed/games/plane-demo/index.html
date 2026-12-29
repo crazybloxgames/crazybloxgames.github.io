@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Paper Plane Rings</title>
+<link rel="stylesheet" href="ui/glossy/crazyblox-glossy.css">
+<link rel="stylesheet" href="app.css">
+<style>
+/* меню, настройки и итог — ленточные; белой вспышки на весь экран нет */
+#overlay-start, #overlay-result, #overlay-settings, #btn-settings, #debug-panel, .hud-right, #flash { display: none !important; }
+/* сверху слева и справа — «домой» и «пауза» ленты */
+@media (max-aspect-ratio: 1/1) { #hud { top: 54px !important; } .banner { top: 33% !important; } }
+@media (min-aspect-ratio: 1/1) { .hud-left { margin-left: 70px; } }
+html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.capture #hud *, .capture .banner, .capture .aim-hint { animation: none !important; transition: none !important; }
+.capture #float-layer { display: none; } /* живёт по часам, а ролик пишется по шагам */
+</style>
+</head>
+<body>
+<div id="app">
+      <canvas id="game" aria-label="Paper Plane Rings"></canvas>
+      <div id="speed-lines"></div>
+      <div id="flash"></div>
+      <div id="float-layer"></div>
+      <div id="ring-arrow" hidden><i></i></div>
+      <div id="joy" hidden><i></i></div>
+
+      <div id="hud" hidden>
+        <div class="hud-top">
+          <div class="hud-left">
+            <span class="chip-s"><i class="ring-ico"></i><b id="hud-rings">0/20</b></span>
+            <span id="hud-mul" class="chip-s" hidden>×2</span>
+          </div>
+          <div class="hud-mid">
+            <div class="hud-meters"><b id="hud-m" class="t">0</b><span class="unit t">m</span></div>
+            <div id="hud-best" class="hud-best t-thin">BEST 0 m</div>
+          </div>
+          <div class="hud-right">
+            <div class="pill chip-s"><img src="./ui/glossy/coin.svg" alt="" /><b id="hud-coins">0</b></div>
+          </div>
+        </div>
+        <div id="hud-series" class="hud-series t" hidden></div>
+      </div>
+
+      <div id="meter" hidden>
+        <div class="meter-bar"><i class="meter-green" id="meter-green"></i><i class="meter-perfect" id="meter-perfect"></i></div>
+        <div class="meter-needle" id="meter-needle"><b></b><i></i></div>
+        <div class="meter-label t" id="lbl-power">POWER</div>
+      </div>
+      <div id="aim-hint" class="aim-hint" hidden><b class="t" id="lbl-aim">TAP IN THE GREEN!</b><img src="./ui/glossy/hand.svg" alt="" /></div>
+      <div id="steer-hint" class="steer-hint" hidden><img src="./ui/glossy/hand.svg" alt="" /><b class="t" id="lbl-steer">DRAG TO STEER</b></div>
+      <div id="banner" class="banner t" hidden></div>
+
+      <div id="overlay-start" class="overlay start">
+        <div class="start-top">
+          <div class="best-chip t-thin" id="start-best" hidden>BEST 0 m</div>
+        </div>
+        <div class="start-bottom">
+          <p class="tip t-thin" id="tip-start">Throw the plane and fly through the rings!</p>
+          <button id="btn-play" class="btn big green pulse play-btn" type="button"><img src="./ui/glossy/play.svg" alt="" /><span id="lbl-play">PLAY</span></button>
+        </div>
+      </div>
+
+      <div id="overlay-result" class="overlay result" hidden>
+        <div class="res-top"><div id="res-ribbon" class="rib green"><span class="face" id="res-title">LANDED!</span></div></div>
+        <div class="res-card panel">
+          <div class="res-dist"><b id="res-m" class="t">0</b><span class="t">m</span></div>
+          <div class="res-stats">
+            <div class="st"><span id="lbl-best">Best</span><b id="res-best">0 m</b></div>
+            <div class="st"><span id="lbl-rings">Rings</span><b id="res-rings">0/20</b></div>
+            <div class="st"><span id="lbl-perfect">Perfect</span><b id="res-perfect">0</b></div>
+            <div class="st"><span id="lbl-series">Streak</span><b id="res-series">0</b></div>
+          </div>
+          <div class="res-total"><img src="./ui/glossy/coin.svg" alt="" /><b id="res-coins" class="t">+0</b></div>
+          <div class="res-ads">
+            <button id="btn-x3" class="btn purple" type="button"><img src="./ui/glossy/video.svg" alt="" /><span id="lbl-x3">×3 COINS</span></button>
+            <button id="btn-wind" class="btn blue" type="button"><img src="./ui/glossy/video.svg" alt="" /><span id="lbl-wind">FLY ON</span></button>
+          </div>
+          <button id="btn-again" class="btn big green again-btn" type="button"><img src="./ui/glossy/retry.svg" alt="" /><span id="lbl-again">THROW AGAIN</span></button>
+        </div>
+      </div>
+
+      <button id="btn-settings" class="btn sq blue btn-settings" type="button" aria-label="Pause"><i class="pause-ico"></i></button>
+      <div id="overlay-settings" class="overlay modal" hidden>
+        <div class="modal-card panel">
+          <div class="modal-head"><div class="rib blue" id="pause-title"><span class="face" id="lbl-settings">PAUSE</span></div></div>
+          <div class="set-row"><span id="lbl-set-sound">Sound</span>
+            <button id="set-sound" class="btn sm" type="button"><img id="set-sound-ico" src="./ui/glossy/sound.svg" alt="" /><span id="set-sound-lbl">ON</span></button></div>
+          <div class="set-row"><span id="lbl-set-music">Music</span>
+            <button id="set-music" class="btn sm" type="button"><img id="set-music-ico" src="./ui/glossy/sound.svg" alt="" /><span id="set-music-lbl">ON</span></button></div>
+          <div class="set-row"><span id="lbl-set-lang">Language</span>
+            <button id="set-lang" class="btn sm" type="button"><img id="set-lang-ico" src="./ui/glossy/lang-en.svg" alt="" /><span id="set-lang-lbl">EN</span></button></div>
+          <div class="set-row sens-row"><span id="lbl-set-sens">Controls</span>
+            <div class="seg"><button id="set-sens-soft" class="btn sm" type="button"><span id="lbl-sens-soft">SOFT</span></button><button id="set-sens-normal" class="btn sm" type="button"><span id="lbl-sens-normal">NORM</span></button><button id="set-sens-sharp" class="btn sm" type="button"><span id="lbl-sens-sharp">SHARP</span></button></div></div>
+          <div class="set-row"><span id="lbl-set-invert">Invert up/down</span>
+            <button id="set-invert" class="btn sm" type="button"><span id="set-invert-lbl">OFF</span></button></div>
+          <div id="ad-test" class="ad-test" hidden>
+            <button id="btn-test-rewarded" class="btn sm orange" type="button"><span>Rewarded</span></button>
+            <button id="btn-test-inter" class="btn sm orange" type="button"><span>Interstitial</span></button>
+            <button id="btn-test-rewarded-3s" class="btn sm orange" type="button"><span>⏱ Rewarded 3 с</span></button>
+            <button id="btn-test-inter-3s" class="btn sm orange" type="button"><span>⏱ Interstitial 3 с</span></button>
+          </div>
+          <div class="pause-buttons">
+            <button id="btn-pause-menu" class="btn blue" type="button"><img src="./ui/glossy/home.svg" alt="" /><span id="lbl-to-menu">MENU</span></button>
+            <button id="btn-resume" class="btn green" type="button"><img src="./ui/glossy/play.svg" alt="" /><span id="lbl-resume">CONTINUE</span></button>
+          </div>
+          <div class="build-version"></div>
+        </div>
+      </div>
+
+      <div id="debug-panel" hidden>
+        <div class="dbg-row"><b>DEBUG</b> <span id="dbg-fps">-</span> <span id="dbg-state">-</span>
+          <button id="dbg-min" type="button">_</button></div>
+        <div class="dbg-row" id="dbg-info"></div>
+        <div class="dbg-row">
+          <button id="dbg-hit" type="button">Hitbox: off</button>
+          <button id="dbg-auto" type="button">Auto: off</button>
+          <button id="dbg-perfect" type="button">Perfect throw</button>
+          <button id="dbg-land" type="button">Land</button>
+          <button id="dbg-copy" type="button">Copy flight</button>
+        </div>
+        <div class="dbg-sliders" id="dbg-sliders"></div>
+      </div>
+    </div>
+    
+<script type="module" src="app.js"></script>
+</body>
+</html>

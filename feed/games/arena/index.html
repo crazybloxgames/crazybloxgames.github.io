@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Block Arena</title>
+</head>
+<body>
+<script src="../kit.js"></script>
+<script type="module">
+// Арена: герой стреляет сам, игрок двигается и выбирает усиления. 75 секунд волн, затем босс. Уровни-арены.
+import { THREE, K, createWorld, box, put, human, inst, unit, mat } from '../lib/kit3d.js';
+const { W, H, C, L } = K, R = 17, LONG = 75;
+const w = createWorld({ sky: '#6d5bd0', near: 40, far: 80, hfov: 50, minV: 42 }), { cam, root } = w;
+const floor = inst(root, unit, 340, { receive: true, cast: false, stud: false }), deco = inst(root, unit, 120), mob = inst(root, unit, 460), shot = inst(root, unit, 130, { mat: mat('#FFE66B', { glow: 0.8 }), cast: false }), bad = inst(root, unit, 60, { mat: mat('#FF3B3B', { glow: 0.7 }), cast: false }), gemI = inst(root, unit, 170, { mat: mat('#2ED573', { glow: 0.6 }), cast: false }), blade = inst(root, unit, 8, { mat: mat('#7CC8FF', { glow: 0.5 }) });
+const TH = [['#6d5bd0', '#8E7BFF', '#7F6BF2'], ['#2a8f6a', '#4FD08A', '#43BF7C'], ['#b5552f', '#FF9F5C', '#F28D49'], ['#2f6fb5', '#5DB4FF', '#4FA4F0']];
+const UP = {
+  dmg: { i: 'power', ru: ['Урон +40%'], en: ['Damage +40%'], f: () => { st.dmg *= 1.4; } },
+  rate: { i: 'clock', ru: ['Стрельба быстрее'], en: ['Faster shots'], f: () => { st.rate *= 0.78; } },
+  multi: { i: 'star', ru: ['Ещё один снаряд'], en: ['One more bullet'], f: () => { st.multi++; }, max: 5 },
+  pierce: { i: 'arrow-up', ru: ['Пули насквозь'], en: ['Piercing bullets'], f: () => { st.pierce++; }, max: 3 },
+  blade: { i: 'sparkle', ru: ['Летающий клинок'], en: ['Orbiting blade'], f: () => { st.blades++; }, max: 5 },
+  speed: { i: 'flame', ru: ['Бег быстрее'], en: ['Run faster'], f: () => { st.spd *= 1.15; }, max: 3 },
+  hp: { i: 'heart', ru: ['Здоровье +40 и лечение'], en: ['Health +40 and heal'], f: () => { st.max += 40; hp = Math.min(st.max, hp + 70); } },
+};
+let level, hero, p, hp, st, foes, bul, eb, gems, xp, need, lv, tm, spT, fireT, choose, boss, kills, joy, hurt, aim, th, picks, ai, done;
+const TYPES = { cube: { hp: 14, v: 3.3, r: 0.55, d: 9, c: '#FF3B3B', xp: 1 }, fast: { hp: 9, v: 5.6, r: 0.42, d: 7, c: '#FFD60A', xp: 1 }, tank: { hp: 70, v: 2.1, r: 0.95, d: 16, c: '#2E9A5A', xp: 4 }, gun: { hp: 22, v: 2.6, r: 0.55, d: 8, c: '#FF6FB5', xp: 2, gun: 1 } };
+function spawn(t, a = K.rand(0, 6.283), d = 12) { const T = TYPES[t], x = K.clamp(p.x + Math.cos(a) * d, -R, R), z = K.clamp(p.z + Math.sin(a) * d, -R, R), k = (1 + (level - 1) * 0.3) * (1 + tm / 90); foes.push({ t, x, z, hp: T.hp * k, r: T.r, hit: 0, gT: K.rand(1, 3), ph: K.rand(0, 6), born: 0 }); }
+function offer() { const keys = Object.keys(UP).filter((k) => !UP[k].max || (picks[k] || 0) < UP[k].max); choose = []; while (choose.length < 3) { const k = K.pick(keys); if (!choose.includes(k)) choose.push(k); } K.sfx('success'); }
+function take(k) { UP[k].f(); picks[k] = (picks[k] || 0) + 1; hp = Math.min(st.max, hp + st.max * 0.12); choose = null; K.sfx('powerup'); w.burst(p.x, 1.5, p.z, '#FFD60A', 16, 6); K.invul = Math.max(K.invul, 0.8); }
+function damage(d) { if (K.invul > 0 || done) return; hp -= d * Math.min(1, 0.5 + level * 0.12); hurt = 0.25; K.invul = 0.35; K.shake(8); K.sfx('bonk', { vol: 0.7 }); w.burst(p.x, 1.2, p.z, K.skin.shirt, 6, 4); if (hp <= 0) { hp = 0; w.burst(p.x, 1, p.z, K.skin.head, 20, 7); K.over(); } }
+function hitFoe(e, d) { e.hp -= d; e.hit = 0.1; if (e.hp > 0 || e.dead) return; e.dead = 1; if (e === boss) { done = 0.01; K.freeze(0.2); K.shake(20); for (let i = 0; i < 6; i++) w.burst(e.x + K.rand(-1, 1), 1 + i * 0.5, e.z + K.rand(-1, 1), i % 2 ? '#FFD60A' : '#8E5BFF', 14, 9, 0.4); K.confetti(); K.sfx('chest'); for (const f of foes) f.dead = 1; eb = []; K.score += 100; return; } kills++; K.score += TYPES[e.t].xp; K.sfx('pop', { vol: 0.5, rate: K.rand(0.8, 1.2) }); w.burst(e.x, 0.7, e.z, TYPES[e.t].c, 7, 5); for (let i = 0; i < Math.ceil(TYPES[e.t].xp / 2); i++) gems.push({ x: e.x + K.rand(-0.4, 0.4), z: e.z + K.rand(-0.4, 0.4), v: Math.min(2, TYPES[e.t].xp) }); }
+function shoot(x, z, a, v, d) { if (bul.length < 120) bul.push({ x, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, a, d, t: 1.1, p: st.pierce, seen: null }); }
+K.run({
+  id: 'arena', title: { ru: 'Арена блоков', en: 'Block Arena' }, hint: { ru: 'Веди пальцем: герой стреляет сам', en: 'Drag to move, shooting is automatic' }, gesture: 'drag', noHud: true,
+  reset() {
+    level = K.data.level || 1; th = TH[(level - 1) % TH.length]; w.setSky(th[0]); p = { x: 0, z: 0 }; hp = 100; st = { dmg: 11, rate: 0.38, multi: 1, pierce: 0, blades: 0, spd: 6.4, max: 100 };
+    foes = []; bul = []; eb = []; gems = []; xp = 0; need = 4; lv = 1; tm = 0; spT = 0.5; fireT = 0; choose = null; boss = null; kills = 0; joy = null; hurt = 0; aim = 0; picks = {}; done = 0; ai = { x: 0, z: 0, t: 0 };
+    if (hero) root.remove(hero); hero = human(); put(hero, box(0.24, 0.24, 1, '#1D2440'), 0, 1.4, 0.9); root.add(hero); for (let i = 0; i < 4; i++) spawn('cube', i * 1.6, 11);
+  },
+  reskin() { root.remove(hero); hero = human(); put(hero, box(0.24, 0.24, 1, '#1D2440'), 0, 1.4, 0.9); root.add(hero); },
+  revive() { hp = st.max; for (const e of foes) if (e !== boss && Math.hypot(e.x - p.x, e.z - p.z) < 8) e.dead = 1; eb = []; K.invul = 2.5; },
+  cheat() { tm = LONG; if (boss) hitFoe(boss, 1e9); },
+  update(dt, inp) {
+    if (choose) { if (K.pressed && UP[K.pressed]) take(K.pressed); else if (K.AUTO) { ai.t += dt; if (ai.t > 0.9) { ai.t = 0; take(choose[0]); } } joy = null; return; }
+    if (done) { done += dt; if (done > 1.3) { K.save({ level: level + 1 }); K.over({ win: true, next: true, title: { ru: `Арена ${level} пройдена`, en: `Arena ${level} cleared` } }); } return; }
+    tm += dt; hurt -= dt;
+    let mx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), mz = (inp.dn ? 1 : 0) - (inp.up ? 1 : 0);
+    if (inp.down) { joy ||= { x: inp.x, y: inp.y }; const dx = inp.x - joy.x, dy = inp.y - joy.y, d = Math.hypot(dx, dy); if (d > 70) { joy.x += dx * (1 - 70 / d); joy.y += dy * (1 - 70 / d); } if (d > 6) { mx = dx / Math.max(45, d); mz = dy / Math.max(45, d); } } else joy = null;
+    if (K.AUTO) { mx = ai.x; mz = ai.z; }
+    const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; } p.x = K.clamp(p.x + mx * st.spd * dt, -R, R); p.z = K.clamp(p.z + mz * st.spd * dt, -R, R); p.m = ml > 0.05;
+    // цель — ближайший
+    let near = null, nd = 13; for (const e of foes) { const d = Math.hypot(e.x - p.x, e.z - p.z) - e.r; if (d < nd) { nd = d; near = e; } }
+    if (near) aim = Math.atan2(near.z - p.z, near.x - p.x); else if (p.m) aim = Math.atan2(mz, mx);
+    fireT -= dt; if (near && fireT <= 0) { fireT = st.rate; for (let i = 0; i < st.multi; i++) shoot(p.x + Math.cos(aim) * 0.9, p.z + Math.sin(aim) * 0.9, aim + (i - (st.multi - 1) / 2) * 0.17, 19, st.dmg); K.sfx('tap', { vol: 0.4, rate: 1.4 }); }
+    // волны
+    if (!boss) { spT -= dt; if (spT <= 0 && foes.length < 60) { const n = 1 + Math.floor(tm / 16) + (level > 2 ? 1 : 0); for (let i = 0; i < n; i++) { const r = Math.random(); spawn(tm > 34 && r < 0.1 ? 'tank' : tm > 20 && r < 0.2 ? 'gun' : tm > 9 && r < 0.48 ? 'fast' : 'cube'); } spT = Math.max(0.6, 1.35 - tm * 0.01); }
+      if (tm >= LONG) { boss = { boss: 1, x: K.clamp(p.x + (p.x > 0 ? -11 : 11), -R, R), z: K.clamp(p.z - 8, -R, R), hp: 620 * (1 + (level - 1) * 0.45), r: 2, hit: 0, gT: 2, ph: 0, born: 0, n: 0 }; boss.max = boss.hp; foes.push(boss); K.sfx('ui_error', { rate: 0.6 }); K.shake(14); } }
+    for (const e of foes) {
+      if (e.dead) continue; e.hit -= dt; e.born += dt; const T = TYPES[e.t] || { v: 2.3, d: 22 }, dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1; let v = T.v * Math.min(1, e.born * 2);
+      if (T.gun && d < 8) v = -T.v * 0.3; if (e.boss && e.ch > 0) { e.ch -= dt; e.x = K.clamp(e.x + e.cx * 13 * dt, -R, R); e.z = K.clamp(e.z + e.cz * 13 * dt, -R, R); v = 0; }
+      e.x += dx / d * v * dt; e.z += dz / d * v * dt; e.a = Math.atan2(dx, dz);
+      for (const q of foes) if (q !== e && !q.dead) { const ox = e.x - q.x, oz = e.z - q.z, m = e.r + q.r, o = ox * ox + oz * oz; if (o < m * m && o > 0.0001) { const s = (m - Math.sqrt(o)) / Math.sqrt(o) * (e.boss ? 0.02 : 0.25); e.x += ox * s; e.z += oz * s; } }
+      if (d < e.r + 0.55) damage(T.d);
+      if (T.gun || e.boss) { e.gT -= dt; if (e.gT <= 0) { if (e.boss) { e.n++; if (e.n % 3 === 0) { e.ch = 0.75; e.cx = dx / d; e.cz = dz / d; K.sfx('whoosh', { rate: 0.6 }); e.gT = 1.9; } else { const k = 10 + level; for (let i = 0; i < k && eb.length < 58; i++) { const a = i / k * 6.283 + e.n * 0.3; eb.push({ x: e.x, z: e.z, vx: Math.cos(a) * 6.5, vz: Math.sin(a) * 6.5, t: 3.2 }); } K.sfx('whoosh', { rate: 0.8 }); e.gT = 1.6; } } else { e.gT = 2.6; if (d < 13 && eb.length < 50) eb.push({ x: e.x, z: e.z, vx: dx / d * 7, vz: dz / d * 7, t: 2.4 }); } } }
+    }
+    for (const b of bul) { b.t -= dt; b.x += b.vx * dt; b.z += b.vz * dt; for (const e of foes) if (!e.dead && Math.abs(e.x - b.x) < e.r + 0.3 && Math.abs(e.z - b.z) < e.r + 0.3 && !(b.seen && b.seen.includes(e))) { hitFoe(e, b.d); w.burst(b.x, 0.9, b.z, '#FFE66B', 2, 3, 0.13); if (b.p-- <= 0) { b.t = 0; break; } (b.seen ||= []).push(e); } }
+    for (const b of eb) { b.t -= dt; b.x += b.vx * dt; b.z += b.vz * dt; if (Math.hypot(b.x - p.x, b.z - p.z) < 0.7) { b.t = 0; damage(11); } }
+    for (let i = 0; i < st.blades; i++) { const a = K.t * 3.4 + i / st.blades * 6.283, x = p.x + Math.cos(a) * 2.5, z = p.z + Math.sin(a) * 2.5; for (const e of foes) if (!e.dead && Math.hypot(e.x - x, e.z - z) < e.r + 0.6 && !(e.bT > K.t)) { e.bT = K.t + 0.3; hitFoe(e, st.dmg * 1.3); } }
+    for (const q of gems) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < 3.2) { const s = Math.min(1, dt * 11); q.x += (p.x - q.x) * s; q.z += (p.z - q.z) * s; } if (d < 0.8) { q.got = 1; xp += q.v; K.sfx('coin', { vol: 0.45, rate: 1.2 }); } }
+    foes = foes.filter((e) => !e.dead); bul = bul.filter((b) => b.t > 0); eb = eb.filter((b) => b.t > 0); gems = gems.filter((q) => !q.got); if (gems.length > 150) gems.splice(0, 20);
+    if (xp >= need && K.state === 'play') { xp -= need; lv++; need = Math.round(need * 1.2 + 2); offer(); }
+  },
+  ai(inp, dt) { let ax = -p.x * 0.05, az = -p.z * 0.05; for (const e of foes) { const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz); if (d < 6 + e.r) { ax += dx / d * (7 + e.r - d) * 0.6; az += dz / d * (7 + e.r - d) * 0.6; } } for (const b of eb) { const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz); if (d < 3) { ax += -b.vz * 0.4 * Math.sign(dx * -b.vz + dz * b.vx); az += b.vx * 0.4 * Math.sign(dx * -b.vz + dz * b.vx); } } let g0 = null, gd = 9; for (const q of gems) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < gd) { gd = d; g0 = q; } } if (g0) { ax += (g0.x - p.x) / gd * 1.4; az += (g0.z - p.z) / gd * 1.4; } const l = Math.hypot(ax, az) || 1; ai.x += (ax / l - ai.x) * Math.min(1, dt * 8); ai.z += (az / l - ai.z) * Math.min(1, dt * 8); },
+  draw(g) {
+    const t = K.t; hero.position.set(p.x, 0, p.z); hero.rotation.y = Math.PI / 2 - aim; hero.visible = !(K.invul > 0.36 && Math.sin(t * 40) > 0.3); hero.anim(K.state === 'over' && !K.lastWin ? 'fall' : done ? 'win' : p.m ? 'aim' : 'aim', p.m ? t * 13 : 0);
+    cam.position.set(p.x * 0.85, 13, p.z * 0.85 + 9.4); cam.lookAt(p.x * 0.85, 0, p.z * 0.85 - 0.8); w.follow(p.x, p.z + 6);
+    floor.begin(); for (let x = -5; x <= 5; x++) for (let z = -5; z <= 5; z++) floor.add(x * 3.5, -0.5, z * 3.5, 3.5, 1, 3.5, 0, (x + z) & 1 ? th[1] : th[2]); floor.end();
+    deco.begin(); for (let i = -5; i <= 5; i++) for (const s of [-1, 1]) { const c = i & 1 ? '#ffffff' : '#FFD60A'; deco.add(i * 3.5, 0.5, s * 19.4, 3.4, 1.4, 0.9, 0, c); deco.add(s * 19.4, 0.5, i * 3.5, 0.9, 1.4, 3.4, 0, c); } deco.end();
+    mob.begin();
+    for (const e of foes) {
+      if (e.boss) { const c = e.hit > 0 ? '#ffffff' : '#8E1BBF', y = Math.abs(Math.sin(t * 5)) * 0.2, a = e.a || 0, sx = Math.sin(a), cz = Math.cos(a); mob.add(e.x, 1.6 + y, e.z, 3.4, 2.8, 3, a, c); for (const s of [-1, 1]) { mob.add(e.x + sx * 1.52 + cz * 0.75 * s, 2.1 + y, e.z + cz * 1.52 - sx * 0.75 * s, 0.7, 0.8, 0.1, a, '#ffffff'); mob.add(e.x + sx * 1.58 + cz * 0.68 * s, 2 + y, e.z + cz * 1.58 - sx * 0.68 * s, 0.34, 0.45, 0.1, a, '#1D2440'); mob.add(e.x + cz * 1.2 * s, 3.3 + y, e.z - sx * 1.2 * s, 0.5, 1, 0.5, a, '#FFD60A'); } mob.add(e.x + sx * 1.55, 1 + y, e.z + cz * 1.55, 1.7, 0.4, 0.1, a, '#1D2440'); continue; }
+      const T = TYPES[e.t], s = e.r * 1.9 * Math.min(1, e.born * 4), a = e.a || 0, y = Math.abs(Math.sin(t * 7 + e.ph)) * 0.25, c = e.hit > 0 ? '#ffffff' : T.c, sx = Math.sin(a), cz = Math.cos(a), f = s * 0.52;
+      mob.add(e.x, s * 0.5 + y, e.z, s, s, s, a, c); mob.add(e.x, s + y + 0.04, e.z, s * 0.6, 0.12, s * 0.6, a, K.shade(T.c, 0.25)); for (const q of [-1, 1]) { mob.add(e.x + sx * f + cz * s * 0.22 * q, s * 0.62 + y, e.z + cz * f - sx * s * 0.22 * q, s * 0.24, s * 0.28, 0.06, a, '#ffffff'); mob.add(e.x + sx * (f + 0.03) + cz * s * 0.2 * q, s * 0.6 + y, e.z + cz * (f + 0.03) - sx * s * 0.2 * q, s * 0.12, s * 0.17, 0.06, a, '#1D2440'); }
+    }
+    mob.end(); shot.begin(); for (const b of bul) shot.add(b.x, 1.1, b.z, 0.62, 0.22, 0.22, -b.a); shot.end(); bad.begin(); for (const b of eb) bad.add(b.x, 0.9, b.z, 0.5, 0.5, 0.5, t * 5, null, t * 4); bad.end();
+    gemI.begin(); for (const q of gems) gemI.add(q.x, 0.4 + Math.sin(t * 4 + q.x) * 0.1, q.z, 0.3, 0.42, 0.3, t * 3, null, 0.6); gemI.end(); blade.begin(); for (let i = 0; i < st.blades; i++) { const a = t * 3.4 + i / st.blades * 6.283; blade.add(p.x + Math.cos(a) * 2.5, 0.9, p.z + Math.sin(a) * 2.5, 1.3, 0.16, 0.42, -a + t * 6); } blade.end();
+    if (K.state === 'play' || K.state === 'wait') {
+      const q = w.project(p.x, 2.9, p.z); g.fillStyle = 'rgba(20,24,50,.7)'; K.rr(q.x - 42, q.y, 84, 13, 6); g.fill(); g.fillStyle = hp < st.max * 0.35 ? C.red : C.green; K.rr(q.x - 40, q.y + 2, Math.max(4, 80 * hp / st.max), 9, 4); g.fill();
+      if (boss) { K.text(L('Босс', 'Boss'), W / 2, 84, 32, '#FF9AA4'); K.bar(boss.hp / boss.max, 112, C.red); } else { K.text(L('Арена ', 'Arena ') + level + ' · ' + Math.max(0, Math.ceil(LONG - tm)), W / 2, 84, 30); K.bar(tm / LONG, 112, C.yellow); }
+      K.bar(xp / need, H - 52, C.blue); K.text(L('Ур. ', 'Lv ') + lv, 92, H - 43, 24);
+      if (joy) { g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 5; g.beginPath(); g.arc(joy.x, joy.y, 62, 0, 7); g.stroke(); g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.arc(K.inp.x, K.inp.y, 26, 0, 7); g.fill(); }
+    }
+    if (choose && K.state === 'play') { K.dim(0.55); K.text(L('Выбери усиление', 'Pick a power-up'), W / 2, 270, 38, C.yellow, 'center', C.dark, W - 60); choose.forEach((k, i) => K.btn(50, 330 + i * 130, W - 100, 108, ['#2F6BFF', '#8B5CF6', '#FF8A3D'][i], tr1(UP[k]), { id: k, icon: UP[k].i, size: 30 })); }
+  },
+});
+function tr1(u) { return L(u.ru[0], u.en[0]); }
+</script>
+</body>
+</html>

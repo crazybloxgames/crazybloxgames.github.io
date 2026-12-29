@@ -19,7 +19,13 @@
   .tabs button.on { background: var(--yellow); color: #14224f; border-color: transparent; }
   .nofeed { display: block; color: var(--muted); font-size: 13px; font-weight: 600; }
   .group { margin: 18px 0 6px; padding: 6px 12px; border-radius: 10px; background: var(--card2); color: var(--yellow); font-size: 15px; text-transform: uppercase; letter-spacing: .04em; }
-  .row { display: grid; grid-template-columns: 30px 64px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; margin: 6px 0; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+  .grp { min-height: 56px; padding: 2px 0 6px; border-radius: 12px; }
+  .grp.empty::after { content: "Перетащите игру сюда"; display: block; padding: 16px; border: 2px dashed var(--line); border-radius: 12px; color: var(--muted); text-align: center; font-size: 14px; }
+  .handle { display: grid; place-items: center; width: 34px; height: 44px; border-radius: 10px; background: var(--card2); color: var(--muted); font-size: 20px; cursor: grab; touch-action: none; user-select: none; }
+  .row.drag { position: fixed; z-index: 10; pointer-events: none; box-shadow: 0 14px 40px rgba(0,0,0,.6); border-color: var(--yellow); opacity: .95; }
+  .ph { margin: 6px 0; border: 2px dashed var(--yellow); border-radius: 14px; background: rgba(255,214,10,.08); }
+  body.dragging { user-select: none; cursor: grabbing; }
+  .row { display: grid; grid-template-columns: 34px 30px 64px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; margin: 6px 0; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
   .row.off { opacity: .45; }
   .num { color: var(--muted); text-align: center; }
   .row img { width: 64px; height: 40px; object-fit: cover; border-radius: 8px; background: #000; }
@@ -35,14 +41,14 @@
   .bar button { padding: 0 18px; min-height: 48px; font-size: 17px; }
   .bar .main { background: var(--yellow); color: #14224f; border-color: transparent; }
   .msg { width: 100%; text-align: center; color: var(--green); font-size: 14px; min-height: 18px; }
-  @media (max-width: 560px) { .row { grid-template-columns: 24px 52px 1fr; } .row img { width: 52px; height: 34px; } .ctrl { grid-column: 1 / -1; justify-content: flex-start; } }
+  @media (max-width: 560px) { .row { grid-template-columns: 34px 24px 52px 1fr; } .row img { width: 52px; height: 34px; } .ctrl { grid-column: 1 / -1; justify-content: flex-start; } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>Порядок игр на сайте</h1>
   <div class="tabs"><button type="button" id="tHome" class="on">Главная</button><button type="button" id="tFeed">Лента /feed</button></div>
-  <p class="hint">Стрелки двигают игру выше или ниже. На главной в списке выбирается блок. Галочка показывает или прячет игру. Серые строки в ленте — у игры ещё нет видео и демо для ленты, там её не будет видно. Нажмите «Сохранить», и файл <code>order.js</code> перезапишется. Потом напишите агенту: «выложи порядок игр».</p>
+  <p class="hint">Перетащите игру за ручку ⠿ слева выше, ниже или в другой блок. На главной в списке выбирается блок. Галочка показывает или прячет игру. Серые строки в ленте — у игры ещё нет видео и демо для ленты, там её не будет видно. Нажмите «Сохранить», и файл <code>order.js</code> перезапишется. Потом напишите агенту: «выложи порядок игр».</p>
   <div id="list"></div>
 </div>
 <div class="bar">
@@ -81,13 +87,11 @@
     var g = byId[r.id], noFeed = mode === 'feed' && !g.feed;
     var d = document.createElement('div'); d.className = 'row' + (r.show && !noFeed ? '' : ' off');
     var src = g.banner || g.img || ''; if (src && !/^https?:/.test(src)) src = '../' + src;
-    d.innerHTML = '<span class="num">' + (i + 1) + '</span><img alt="" src="' + src + '"><span class="name"><b></b></span><span class="ctrl"></span>';
+    d.dataset.id = r.id;
+    d.innerHTML = '<span class="handle" title="Перетащить" aria-label="Перетащить">⠿</span><span class="num">' + (i + 1) + '</span><img alt="" src="' + src + '"><span class="name"><b></b></span><span class="ctrl"></span>';
     d.querySelector('b').textContent = g.name;
     if (noFeed) { var n = document.createElement('span'); n.className = 'nofeed'; n.textContent = 'нет данных для ленты'; d.querySelector('.name').appendChild(n); }
     var c = d.querySelector('.ctrl');
-    var up = document.createElement('button'); up.type = 'button'; up.textContent = '▲'; up.title = 'Выше'; up.disabled = i === 0; up.onclick = function () { move(r, -1, group); };
-    var dn = document.createElement('button'); dn.type = 'button'; dn.textContent = '▼'; dn.title = 'Ниже'; dn.disabled = i === group.length - 1; dn.onclick = function () { move(r, 1, group); };
-    c.appendChild(up); c.appendChild(dn);
     if (mode === 'home') {
       var sel = document.createElement('select'); SECTIONS.forEach(function (x) { var o = document.createElement('option'); o.value = x[0]; o.textContent = x[1]; sel.appendChild(o); });
       sel.value = r.section; sel.onchange = function () { r.section = sel.value; home.splice(home.indexOf(r), 1); home.push(r); draw(); };
@@ -98,16 +102,18 @@
     c.appendChild(lab);
     return d;
   }
-  function group(title, items) {
+  function group(title, items, sec) {
     var h = document.createElement('div'); h.className = 'group'; h.textContent = title + ' · ' + items.length; list.appendChild(h);
-    items.forEach(function (r, i) { list.appendChild(row(r, i, items)); });
+    var g = document.createElement('div'); g.className = 'grp' + (items.length ? '' : ' empty'); g.dataset.sec = sec || '';
+    items.forEach(function (r, i) { g.appendChild(row(r, i, items)); });
+    list.appendChild(g);
   }
   function draw() {
     list.innerHTML = '';
     document.getElementById('tHome').classList.toggle('on', mode === 'home');
     document.getElementById('tFeed').classList.toggle('on', mode === 'feed');
-    if (mode === 'home') SECTIONS.forEach(function (s) { group(s[1], home.filter(function (r) { return r.section === s[0]; })); });
-    else group('Лента /feed, сверху вниз', feed);
+    if (mode === 'home') SECTIONS.forEach(function (s) { group(s[1], home.filter(function (r) { return r.section === s[0]; }), s[0]); });
+    else group('Лента /feed, сверху вниз', feed, '');
   }
   function fileText() {
     var H = homeOrder().map(function (r) { return '    { id: "' + r.id + '", section: "' + r.section + '", show: ' + r.show + ' }'; });
@@ -134,6 +140,64 @@
   };
   document.getElementById('view').onclick = function () { window.open(mode === 'home' ? '../' : '../feed/', '_blank'); };
   document.getElementById('reset').onclick = function () { load(); draw(); msg.textContent = 'Правки отменены.'; };
+  // Перетаскивание: мышь и палец (Pointer Events). Строку двигаем по DOM, после отпускания собираем порядок из DOM.
+  var drag = null;
+  function rowsById(arr) { var m = {}; arr.forEach(function (r) { m[r.id] = r; }); return m; }
+  function fromDom() {
+    var arr = cur(), m = rowsById(arr), out = [];
+    list.querySelectorAll('.grp').forEach(function (g) {
+      g.querySelectorAll('.row[data-id]').forEach(function (el) { var r = m[el.dataset.id]; if (!r) return; if (mode === 'home' && g.dataset.sec) r.section = g.dataset.sec; out.push(r); });
+    });
+    if (mode === 'home') home = out; else feed = out;
+  }
+  function placeAt(x, y) {
+    var grps = [].slice.call(list.querySelectorAll('.grp')), target = null;
+    grps.forEach(function (g) { var b = g.getBoundingClientRect(); if (y >= b.top - 30 && y <= b.bottom + 30) target = g; });
+    if (!target) { // ближайший блок по вертикали
+      var best = 1e9; grps.forEach(function (g) { var b = g.getBoundingClientRect(), d = Math.min(Math.abs(y - b.top), Math.abs(y - b.bottom)); if (d < best) { best = d; target = g; } });
+    }
+    var before = null;
+    [].slice.call(target.querySelectorAll('.row[data-id]')).some(function (el) { var b = el.getBoundingClientRect(); if (y < b.top + b.height / 2) { before = el; return true; } return false; });
+    if (before) target.insertBefore(drag.ph, before); else target.appendChild(drag.ph);
+    grps.forEach(function (g) { g.classList.toggle('empty', !g.querySelector('.row[data-id], .ph')); });
+  }
+  function autoScroll() {
+    if (!drag) return;
+    var y = drag.y, edge = 70, v = 0;
+    if (y < edge) v = -Math.ceil((edge - y) / 5); else if (y > innerHeight - edge - 70) v = Math.ceil((y - (innerHeight - edge - 70)) / 5);
+    if (v) { scrollBy(0, v); placeAt(drag.x, drag.y); }
+    drag.raf = requestAnimationFrame(autoScroll);
+  }
+  list.addEventListener('pointerdown', function (e) {
+    var h = e.target.closest('.handle'); if (!h || drag) return;
+    e.preventDefault();
+    var el = h.closest('.row'), b = el.getBoundingClientRect();
+    var ph = document.createElement('div'); ph.className = 'ph'; ph.style.height = b.height + 'px';
+    el.parentNode.insertBefore(ph, el);
+    drag = { el: el, ph: ph, dy: e.clientY - b.top, x: e.clientX, y: e.clientY, id: e.pointerId };
+    el.classList.add('drag'); el.style.width = b.width + 'px'; el.style.left = b.left + 'px'; el.style.top = b.top + 'px';
+    document.body.appendChild(el); document.body.classList.add('dragging');
+    try { h.setPointerCapture(e.pointerId); } catch (err) {}
+    drag.raf = requestAnimationFrame(autoScroll);
+  });
+  window.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    e.preventDefault();
+    drag.x = e.clientX; drag.y = e.clientY;
+    drag.el.style.top = (e.clientY - drag.dy) + 'px';
+    placeAt(e.clientX, e.clientY);
+  }, { passive: false });
+  function endDrag(e) {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    cancelAnimationFrame(drag.raf);
+    drag.el.classList.remove('drag'); drag.el.style.cssText = '';
+    drag.ph.parentNode.insertBefore(drag.el, drag.ph); drag.ph.remove();
+    document.body.classList.remove('dragging');
+    drag = null; fromDom(); draw();
+    msg.textContent = 'Порядок изменён. Не забудьте «Сохранить».';
+  }
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
   draw();
 </script>
 </body>

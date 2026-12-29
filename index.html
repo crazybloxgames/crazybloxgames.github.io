@@ -26,6 +26,7 @@
     </nav>
   </header>
 
+  <section id="featured" class="featured" data-list="featured" aria-label="Featured games"></section>
   <section id="top"><h2 class="sec-title" style="--c: var(--yellow)">Top games</h2><div class="top" data-list="top"></div></section>
   <section id="new"><h2 class="sec-title" style="--c: var(--red)">New releases <small>December 2026</small></h2><div class="grid2" data-list="new"></div></section>
   <section id="popular"><h2 class="sec-title" style="--c: var(--blue)">More games</h2><div class="grid2 grid3" data-list="popular"></div></section>
@@ -54,8 +55,21 @@
 </div>
 <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Screenshot"><img id="lb-img" alt=""></div>
 <script src="games.js"></script>
+<script src="order.js"></script>
 <script>
   var data = window.CRAZYBLOX;
+  // order.js: порядок, блок и видимость игр (правит владелец через _tools/order.html)
+  if (window.CRAZYBLOX_ORDER) {
+    var byId = {}; data.games.forEach(function (g) { if (g.id) byId[g.id] = g; });
+    var used = {}, list = [];
+    window.CRAZYBLOX_ORDER.forEach(function (o) {
+      var g = byId[o.id]; if (!g || used[o.id]) return; used[o.id] = true;
+      if (o.section) g.section = o.section;
+      if (o.show !== false) list.push(g);
+    });
+    data.games.forEach(function (g) { if (!g.id || !used[g.id]) list.push(g); });
+    data.games = list;
+  }
   var svg = function (body) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + body + '</svg>'; };
   var roblox = '<path fill="#14224f" fill-rule="evenodd" d="M6.2 2.5l15.3 3.7-3.7 15.3-15.3-3.7zM10.2 8.9l-1.3 5 5 1.3 1.3-5z"/>';
   var stores = {
@@ -143,12 +157,30 @@
     c.appendChild(b);
     return c;
   }
+  function featuredCard(game) {
+    var c = el('article', 'feat');
+    var url = game.play ? game.play.url : game.links[0].url;
+    var a = game.play ? el('a') : link(url); a.href = url; a.className = 'feat-cover'; a.setAttribute('aria-label', 'Play ' + (game.title || game.name));
+    var img = el('img'); img.src = game.banner; img.alt = game.title || game.name; img.loading = 'eager'; a.appendChild(img);
+    c.appendChild(a);
+    var b = el('div', 'feat-body');
+    b.appendChild(chips(game));
+    b.appendChild(el('h2', '', game.name));
+    if (game.desc) b.appendChild(el('p', 'desc', game.desc));
+    var p = game.play ? el('a') : link(url); p.href = url; p.className = 'btn main feat-play';
+    p.innerHTML = svg('<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>') + '<span></span>';
+    p.lastChild.textContent = game.play ? game.play.label : 'Play now';
+    var sm = el('small', '', game.play ? game.play.hint : 'on ' + game.links[0].label); p.lastChild.appendChild(sm);
+    b.appendChild(p);
+    c.appendChild(b);
+    return c;
+  }
   document.querySelectorAll('[data-list]').forEach(function (box) {
     var sec = box.getAttribute('data-list');
     data.games.filter(function (g) { return (g.section || 'classic') === sec; }).forEach(function (g) {
-      box.appendChild(sec === 'classic' ? miniCard(g) : bigCard(g));
+      box.appendChild(sec === 'featured' ? featuredCard(g) : sec === 'classic' ? miniCard(g) : bigCard(g));
     });
-    if (!box.children.length) box.parentNode.hidden = true;
+    if (!box.children.length) (box.tagName === 'SECTION' ? box : box.parentNode).hidden = true;
   });
   var lb = document.getElementById('lb');
   function openLb(src) { document.getElementById('lb-img').src = src.replace('/shots/', '/shots/'); lb.classList.add('open'); }

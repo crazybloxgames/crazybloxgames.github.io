@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Порядок игр · CrazyBlox</title>
+<!-- Страница для владельца. На GitHub Pages не выкладывается (папки с «_» Jekyll пропускает).
+     Открывать с локального сервера из корня репозитория: http://localhost:8770/_tools/order.html -->
+<style>
+  :root { --bg: #0b1020; --card: #151d36; --card2: #1d2747; --line: rgba(255,255,255,.1); --text: #f3f6ff; --muted: #a3afd1; --yellow: #ffd60a; --red: #ff5a5a; --green: #2ed573; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 600 16px/1.4 system-ui, "Segoe UI", sans-serif; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 18px 14px 120px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  .hint { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+  .group { margin: 18px 0 6px; padding: 6px 12px; border-radius: 10px; background: var(--card2); color: var(--yellow); font-size: 15px; text-transform: uppercase; letter-spacing: .04em; }
+  .row { display: grid; grid-template-columns: 30px 64px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; margin: 6px 0; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+  .row.off { opacity: .45; }
+  .num { color: var(--muted); text-align: center; }
+  .row img { width: 64px; height: 40px; object-fit: cover; border-radius: 8px; background: #000; }
+  .name { min-width: 0; }
+  .name b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ctrl { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+  button, select { min-height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--card2); color: var(--text); font: inherit; cursor: pointer; }
+  button { min-width: 40px; padding: 0 10px; }
+  select { padding: 0 8px; }
+  label.show { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; min-height: 40px; border-radius: 10px; background: var(--card2); cursor: pointer; }
+  label.show input { width: 20px; height: 20px; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; padding: 12px; background: rgba(11,16,32,.96); border-top: 1px solid var(--line); }
+  .bar button { padding: 0 18px; min-height: 48px; font-size: 17px; }
+  .bar .main { background: var(--yellow); color: #14224f; border-color: transparent; }
+  .msg { width: 100%; text-align: center; color: var(--green); font-size: 14px; min-height: 18px; }
+  @media (max-width: 560px) { .row { grid-template-columns: 24px 52px 1fr; } .row img { width: 52px; height: 34px; } .ctrl { grid-column: 1 / -1; justify-content: flex-start; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Порядок игр на сайте</h1>
+  <p class="hint">Стрелки двигают игру выше или ниже. В списке выбирается блок, галочка «На сайте» показывает или прячет игру. Нажмите «Сохранить», и файл <code>order.js</code> перезапишется. Потом напишите агенту: «выложи порядок игр».</p>
+  <div id="list"></div>
+</div>
+<div class="bar">
+  <button type="button" class="main" id="save">Сохранить</button>
+  <button type="button" id="view">Открыть сайт</button>
+  <button type="button" id="reset">Отменить правки</button>
+  <div class="msg" id="msg"></div>
+</div>
+<script src="../games.js"></script>
+<script src="../order.js"></script>
+<script>
+  var SECTIONS = [
+    ['featured', 'Самый верх (большой баннер)'], ['top', 'Главные'], ['new', 'Новинки'],
+    ['popular', 'Ещё игры'], ['partner', 'Чужие игры (партнёрские)'], ['classic', 'Классика (плитки)']
+  ];
+  var games = window.CRAZYBLOX.games.filter(function (g) { return g.id; });
+  var byId = {}; games.forEach(function (g) { byId[g.id] = g; });
+  function initial() {
+    var rows = [], used = {};
+    (window.CRAZYBLOX_ORDER || []).forEach(function (o) {
+      if (byId[o.id] && !used[o.id]) { used[o.id] = 1; rows.push({ id: o.id, section: o.section || byId[o.id].section, show: o.show !== false }); }
+    });
+    games.forEach(function (g) { if (!used[g.id]) rows.push({ id: g.id, section: g.section || 'classic', show: true }); });
+    return rows;
+  }
+  var rows = initial();
+  var list = document.getElementById('list'), msg = document.getElementById('msg');
+  function order() { // строки по блокам, внутри блока — как стоят
+    var out = [];
+    SECTIONS.forEach(function (s) { rows.forEach(function (r) { if (r.section === s[0]) out.push(r); }); });
+    return out;
+  }
+  function move(r, d) {
+    var o = order(), same = o.filter(function (x) { return x.section === r.section; });
+    var i = same.indexOf(r), j = i + d; if (j < 0 || j >= same.length) return;
+    var a = rows.indexOf(r), b = rows.indexOf(same[j]); rows[a] = same[j]; rows[b] = r; draw();
+  }
+  function draw() {
+    list.innerHTML = '';
+    SECTIONS.forEach(function (s) {
+      var inSec = rows.filter(function (r) { return r.section === s[0]; });
+      var h = document.createElement('div'); h.className = 'group'; h.textContent = s[1] + ' · ' + inSec.length; list.appendChild(h);
+      inSec.forEach(function (r, i) {
+        var g = byId[r.id], d = document.createElement('div'); d.className = 'row' + (r.show ? '' : ' off');
+        var src = g.banner || g.img || ''; if (src && !/^https?:/.test(src)) src = '../' + src;
+        d.innerHTML = '<span class="num">' + (i + 1) + '</span><img alt="" src="' + src + '"><span class="name"><b></b></span><span class="ctrl"></span>';
+        d.querySelector('b').textContent = g.name;
+        var c = d.querySelector('.ctrl');
+        var up = document.createElement('button'); up.type = 'button'; up.textContent = '▲'; up.title = 'Выше'; up.disabled = i === 0; up.onclick = function () { move(r, -1); };
+        var dn = document.createElement('button'); dn.type = 'button'; dn.textContent = '▼'; dn.title = 'Ниже'; dn.disabled = i === inSec.length - 1; dn.onclick = function () { move(r, 1); };
+        var sel = document.createElement('select'); SECTIONS.forEach(function (x) { var o = document.createElement('option'); o.value = x[0]; o.textContent = x[1]; sel.appendChild(o); });
+        sel.value = r.section; sel.onchange = function () { r.section = sel.value; rows.splice(rows.indexOf(r), 1); rows.push(r); draw(); };
+        var lab = document.createElement('label'); lab.className = 'show'; lab.innerHTML = '<input type="checkbox"> На сайте';
+        var cb = lab.querySelector('input'); cb.checked = r.show; cb.onchange = function () { r.show = cb.checked; draw(); };
+        c.appendChild(up); c.appendChild(dn); c.appendChild(sel); c.appendChild(lab);
+        list.appendChild(d);
+      });
+    });
+  }
+  function fileText() {
+    return '// Порядок игр на главной. Этот файл перезаписывает страница _tools/order.html (её открывает владелец).\n' +
+      '// Сверху вниз = порядок на сайте. section — блок: featured (самый верх, большой баннер), top, new, popular, partner, classic.\n' +
+      '// show: false — игра скрыта. Игры, которых тут нет, идут в конце своего блока из games.js.\n' +
+      'window.CRAZYBLOX_ORDER = [\n' + order().map(function (r) {
+        return '  { id: "' + r.id + '", section: "' + r.section + '", show: ' + r.show + ' }';
+      }).join(',\n') + '\n];\n';
+  }
+  document.getElementById('save').onclick = async function () {
+    var text = fileText();
+    try {
+      if (window.showSaveFilePicker) {
+        var h = await window.showSaveFilePicker({ suggestedName: 'order.js', types: [{ description: 'JavaScript', accept: { 'text/javascript': ['.js'] } }] });
+        var w = await h.createWritable(); await w.write(text); await w.close();
+        msg.textContent = 'Сохранено. Обновите страницу сайта, чтобы увидеть новый порядок.';
+        return;
+      }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); a.download = 'order.js'; a.click();
+    msg.textContent = 'Файл order.js скачан. Положите его в корень папки сайта вместо старого или пришлите агенту.';
+  };
+  document.getElementById('view').onclick = function () { window.open('../', '_blank'); };
+  document.getElementById('reset').onclick = function () { rows = initial(); draw(); msg.textContent = 'Правки отменены.'; };
+  draw();
+</script>
+</body>
+</html>

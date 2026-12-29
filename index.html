@@ -14,6 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="feed/home.css">
 </head>
 <body>
 <div class="wrap">
@@ -22,12 +23,16 @@
     <h1>Crazy<b>Blox</b> Games</h1>
     <p class="tagline">Indie studio making blocky party, runner, puzzle and chat-story games. Play free in your browser and on Android.</p>
     <nav class="nav" aria-label="Sections">
-      <a href="#top">Top games</a><a href="#new">New</a><a href="#popular">More games</a><a href="#classic">Classics</a><a href="#team">Team</a><a class="pub" href="custom/">Order a game</a><a class="pub" href="publishers/">For publishers</a>
+      <a class="play-feed" href="feed/">Play feed</a><a href="#top">Top games</a><a href="#new">New</a><a href="#popular">More games</a><a href="#classic">Classics</a><a href="#team">Team</a><a class="pub" href="custom/">Order a game</a><a class="pub" href="publishers/">For publishers</a>
     </nav>
   </header>
 
   <section id="featured" class="featured" data-list="featured" aria-label="Featured games"></section>
   <section id="top"><h2 class="sec-title" style="--c: var(--yellow)">Top games</h2><div class="top" data-list="top"></div></section>
+  <section id="feed" aria-label="Game feed"><div class="ft">
+    <div><h2>Swipe. Tap. Play.</h2><p>30+ games in one feed. Scroll like videos, play right on the page. No installs.</p><div class="ft-btns"><a class="btn go" href="feed/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"/></svg>Play feed</a><a class="btn" href="feed/?view=grid">All games</a></div></div>
+    <div class="ft-side"><button class="ft-prev" aria-label="Previous game"><svg viewBox="0 0 24 24"><path d="m14.500 6-6 6 6 6"/></svg></button><a class="ft-phone" href="feed/"><span class="ft-win"></span><span class="ft-cap"><span></span><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"/></svg></b></span></a><button class="ft-next" aria-label="Next game"><svg viewBox="0 0 24 24"><path d="m9.500 6 6 6-6 6"/></svg></button></div>
+  </div></section>
   <section id="new"><h2 class="sec-title" style="--c: var(--red)">New releases <small>December 2026</small></h2><div class="grid2" data-list="new"></div></section>
   <section id="popular"><h2 class="sec-title" style="--c: var(--blue)">More games</h2><div class="grid2 grid3" data-list="popular"></div></section>
   <section id="partner"><h2 class="sec-title" style="--c: var(--orange)">Popular on Playgama <small>Not our game</small></h2><div class="top" data-list="partner"></div></section>
@@ -47,6 +52,8 @@
     </div>
   </section>
 
+  <section class="ft-end"><a class="btn go" href="feed/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"/></svg>Play feed</a></section>
+
   <footer>
     <p>Follow CrazyBlox</p>
     <nav class="social" id="social" aria-label="Social media"></nav>
@@ -54,6 +61,7 @@
   </footer>
 </div>
 <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Screenshot"><img id="lb-img" alt=""></div>
+<script src="feed/home.js" defer></script>
 <script src="games.js"></script>
 <script src="order.js"></script>
 <script>

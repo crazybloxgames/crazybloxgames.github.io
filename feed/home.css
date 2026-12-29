@@ -1,0 +1,31 @@
+/* Блок ленты на главной сайта. Источник: Projects/game-feed/site-feed */
+.nav a.play-feed { background: #2ed573; color: #06281a; border-color: transparent; box-shadow: 0 4px 0 #1a9c50; }
+.nav a.play-feed:hover { background: #2ed573; filter: brightness(1.08); }
+.ft { position: relative; display: grid; grid-template-columns: 1fr 300px; align-items: center; gap: 40px; padding: 34px 56px; border-radius: var(--r); overflow: hidden; isolation: isolate; border: 1px solid var(--line); box-shadow: 0 8px 0 var(--edge), 0 18px 40px rgba(0,0,0,.35); background: var(--tint, #2f6bff); transition: background-color .7s; }
+.ft::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, #0b1020e8 20%, #0b102070), url(bg.svg) 0 0/420px; }
+.ft h2 { margin: 0 0 12px; font-size: clamp(30px, 5vw, 48px); line-height: 1.05; }
+.ft p { margin: 0 0 24px; max-width: 30em; font-size: 18px; color: #d3dbf5; }
+.ft-btns { display: flex; flex-wrap: wrap; gap: 12px; }
+.ft .btn { justify-content: center; min-height: 54px; padding: 10px 24px; font-size: 20px; }
+.btn.go { background: #2ed573; color: #06281a; border-color: transparent; box-shadow: 0 5px 0 #1a9c50; }
+.btn.go svg { width: 22px; height: 22px; fill: currentColor; }
+.ft-phone { touch-action: pan-y; user-select: none; -webkit-user-select: none; display: block; width: 100%; padding: 10px; border-radius: 34px; background: #05070f; box-shadow: 0 0 0 2px #33406b, 0 24px 50px #0009; color: #fff; text-decoration: none; }
+.ft-win { position: relative; display: block; aspect-ratio: 4/5; border-radius: 25px 25px 8px 8px; overflow: hidden; background: #10172e; }
+.ft-win > span { position: absolute; inset: 0; }
+.ft-win > .move { transition: transform .36s cubic-bezier(.2,.8,.2,1); }
+.ft-win > .right { transform: translateX(100%); }
+.ft-win > .left { transform: translateX(-100%); }
+.ft-side { position: relative; }
+.ft-side > button { position: absolute; top: 42%; z-index: 1; width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: #fff; color: #14224f; cursor: pointer; box-shadow: 0 4px 0 #0005, 0 8px 20px #0006; }
+.ft-side > button:active { transform: translateY(2px); }
+.ft-side svg { width: 24px; height: 24px; }
+.ft-prev { left: -24px; } .ft-next { right: -24px; }
+.ft-prev svg, .ft-next svg { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ft-win img, .ft-win video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ft-cap { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 4px 10px 0; font: 600 17px Fredoka, Nunito, sans-serif; }
+.ft-cap b { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 50%; background: #2ed573; color: #06281a; }
+.ft-cap svg { width: 20px; height: 20px; fill: currentColor; }
+.ft-end { text-align: center; }
+.ft-end .btn { min-height: 54px; padding: 10px 26px; font-size: 20px; }
+@media (max-width: 760px) { .ft { grid-template-columns: 1fr; gap: 24px; padding: 26px 20px; text-align: center; } .ft p { margin-inline: auto; } .ft-btns { justify-content: center; } .ft-side { width: min(250px, 78%); margin: 0 auto; } }
+@media (prefers-reduced-motion: reduce) { .ft, .ft-win > .move { transition: none; } }

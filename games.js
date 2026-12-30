@@ -25,7 +25,7 @@ window.CRAZYBLOX = {
       section: "featured", name: "Santa Sled Rush", title: "Santa Sled Rush: Christmas Run", genre: ["Runner", "Christmas", "3D"],
       desc: "Steer the reindeer, pick the best gates and drop gifts down every chimney.",
       banner: "img/santasled-banner.webp", video: "video/santasled.mp4",
-      links: [{ label: "Playgama", url: "https://playgama.com/game/raft-runner" }]
+      links: [{ label: "Playgama", url: "https://playgama.com/game/santa-sled-rush-christmas-run" }]
     },
 
     // ---------- ГЛАВНЫЕ ----------

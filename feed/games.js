@@ -40,7 +40,7 @@ window.CRAZYBLOX = {
    "links": [
     {
      "label": "Playgama",
-     "url": "https://playgama.com/game/raft-runner"
+     "url": "https://playgama.com/game/santa-sled-rush-christmas-run"
     }
    ]
   },
